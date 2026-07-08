@@ -5,36 +5,42 @@
 Репозиторий — заготовка, из которой можно быстро поднять нужный AI-сервис в Docker,
 удалив лишнее. Поднимай что нужно, убирай что нет.
 
+## Сервисы
+
+- **Bifrost** — API Gateway / прокси для LLM. Единая точка входа к OpenAI, Anthropic
+  и локальным моделям. Роутинг по имени модели, единый интерфейс.
+
 ## Быстрый старт
 
 ```bash
-# 1. Клонировать
-$ git clone <url>
-$ cd llms_pet
+# 1. Скопировать окружение
+cp .env.example .env   # добавить API-ключи
 
-# 2. Скопировать окружение
-$ cp .env.example .env
+# 2. Запустить Bifrost
+docker compose up -d
 
-# 3. Поднять инфраструктуру
-$ docker compose up -d postgres redis qdrant rabbitmq
-
-# 4. Запустить сервис (пример)
-$ cd services/api && pip install -r requirements.txt && uvicorn app.main:app --reload
+# 3. Проверить
+curl http://localhost:8000/health
 ```
 
 ## Структура
 
 ```
 llms_pet/
-├── ZEN.md           # Практики и рекомендации
+├── ZEN.md              # Практики и рекомендации
 ├── README.md
-├── .env.example     # Шаблон переменных окружения
-├── docker-compose.yml  # Инфраструктура (БД, очереди, векторные БД)
+├── .env.example        # Шаблон переменных окружения
+├── docker-compose.yml  # Инфраструктура
 └── services/
-    ├── api/         # REST API (FastAPI / Flask / etc.)
-    ├── worker/      # Фоновые задачи (Celery / ARQ / etc.)
-    ├── web/         # UI (Streamlit / React / Gradio / etc.)
-    └── shared/      # Общие модули (adapters, config, utils)
+    └── bifrost/        # API Gateway / LLM Proxy
+        ├── Dockerfile
+        ├── requirements.txt
+        └── app/
+            ├── main.py
+            ├── config.py
+            ├── routers/     # chat, admin
+            ├── providers/   # openai, anthropic, local
+            └── middleware/  # logging
 ```
 
 ## Принципы

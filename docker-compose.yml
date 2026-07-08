@@ -1,0 +1,10 @@
+services:
+  bifrost:
+    build: ./services/bifrost
+    container_name: bifrost
+    env_file: .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./services/bifrost:/app
+    restart: unless-stopped

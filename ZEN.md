@@ -45,3 +45,10 @@
 Менеджер пакетов:
 1. uv
 2. pip
+
+### Bifrost
+
+Стек сервиса:
+- FastAPI + uvicorn
+- httpx (асинхронные вызовы к API провайдеров)
+- pydantic + pydantic-settings
