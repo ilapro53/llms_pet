@@ -20,5 +20,6 @@ data/
 *.pem
 *.crt
 *.env
+.env.*
 !*.env.example
 !*.env.infisical.example
