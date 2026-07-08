@@ -38,6 +38,19 @@ services:
       - etcd-data:/etcd-data
     restart: unless-stopped
 
+  aisix-2:
+    image: api7/aisix:latest
+    container_name: aisix-2
+    ports:
+      - "3002:3000"
+    volumes:
+      - ./configs/aisix.yaml:/etc/aisix/config.yaml:ro
+    command: ["--config", "/etc/aisix/config.yaml"]
+    depends_on:
+      etcd:
+        condition: service_started
+    restart: unless-stopped
+
   # ── Envoy AI Gateway — K8s-native, not in Docker ──
   # envoy-ai-gateway requires Kubernetes (Envoy Gateway CRDs).
   # See: https://github.com/envoyproxy/ai-gateway
