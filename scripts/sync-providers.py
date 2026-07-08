@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """
-Sync providers from Infisical to AISIX.
+Sync AI providers from Infisical to AISIX.
 
 Naming convention in Infisical:
-  PROVIDER_<NAME>_API_BASE    = https://...
-  PROVIDER_<NAME>_API_KEY     = sk-...
-  PROVIDER_<NAME>_ADAPTER     = openai | anthropic | bedrock | ...
-  PROVIDER_<NAME>_MODELS      = gpt-4o,claude-3,deepseek-v4-flash
+  AIPROVIDER__<NAME>_API_BASE    = https://...
+  AIPROVIDER__<NAME>_API_KEY     = sk-...
+  AIPROVIDER__<NAME>_ADAPTER     = openai | anthropic | bedrock | ...
+  AIPROVIDER__<NAME>_MODELS      = gpt-4o,claude-3,deepseek-v4-flash
 
 Usage:
+  infisical run -- python3 scripts/sync-providers.py
+  # or
+  export $(infisical export --format=dotenv-export)
   python3 scripts/sync-providers.py
 """
 
@@ -88,17 +91,17 @@ def ensure_model(display_name, provider_name, model_name, provider_key_id):
 
 
 def main():
-    prefix_pattern = re.compile(r"^PROVIDER_([^_]+)_(.+)$")
+    prefix_pattern = re.compile(r"^AIPROVIDER__([A-Z0-9]+)_(.+)$", re.IGNORECASE)
     providers = defaultdict(dict)
 
     for key, value in os.environ.items():
         m = prefix_pattern.match(key)
         if m:
-            name, field = m.group(1).lower(), m.group(2)
+            name, field = m.group(1).lower(), m.group(2).lower()
             providers[name][field] = value
 
     if not providers:
-        print("No PROVIDER_* variables found in environment.")
+        print("No AIPROVIDER__* variables found in environment.")
         print()
         print("Export from Infisical first:")
         print("  infisical run -- python3 scripts/sync-providers.py")
