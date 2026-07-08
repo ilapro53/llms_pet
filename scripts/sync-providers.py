@@ -34,16 +34,6 @@ AISIX_HEADERS = {
     "Authorization": f"Bearer {AISIX_ADMIN_KEY}",
     "Content-Type": "application/json",
 }
-    headers = {**HEADERS, "Authorization": f"Bearer {token}"}
-    req = Request(f"{INFISICAL_URL}/v3/secrets?environment={env}&workspaceId={project}", headers=headers)
-    try:
-        with urlopen(req) as resp:
-            data = json.loads(resp.read())
-            return {s["secretKey"]: s["secretValue"] for s in data.get("secrets", [])}
-    except HTTPError as e:
-        print(f"  Infisical fetch failed: {e.code} {e.read().decode()[:200]}")
-        return {}
-
 
 # ── AISIX Admin API ────────────────────────────────────
 
