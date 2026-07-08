@@ -5,34 +5,47 @@
 Репозиторий — заготовка, из которой можно быстро поднять нужный AI-сервис в Docker,
 удалив лишнее. Поднимай что нужно, убирай что нет.
 
-## Сервисы
+## AI Gateway
 
-- **Bifrost** — AI Gateway на Go от maximhq. Единый OpenAI-совместимый API для 23+
-  провайдеров, Web UI, автоматический failover, балансировка, semantic caching.
+| Сервис | Стек | Порт | Конфиг |
+|--------|------|------|--------|
+| **Bifrost** (maximhq) | Go | `:8080` | Web UI |
+| **AISIX** (api7) | Rust | `:3000` / `:3001` | Admin API / etcd |
+
+### Bifrost
+
+AI Gateway от maximhq. OpenAI-совместимый API для 23+ провайдеров, Web UI,
+автоматический failover, балансировка, semantic caching.
+
+```bash
+docker compose up -d bifrost
+open http://localhost:8080
+```
+
+### AISIX
+
+Rust-native AI Gateway от создателей Apache APISIX. etcd-backed конфигурация,
+OpenAI + Anthropic wire format, роутинг, guardrails, rate limits.
+
+```bash
+docker compose up -d aisix etcd
+# Admin API: http://localhost:3001
+# Proxy:     http://localhost:3000
+```
+
+### Envoy AI Gateway (envoyproxy)
+
+K8s-native, требует Kubernetes с Envoy Gateway CRDs. В чистом Docker не
+запускается. [Репозиторий](https://github.com/envoyproxy/ai-gateway)
 
 ## Быстрый старт
 
 ```bash
-# 1. Запустить Bifrost
+# Запустить все gateways
 docker compose up -d
 
-# 2. Открыть Web UI
-open http://localhost:8080
-
-# 3. Сделать запрос
-curl http://localhost:8080/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -d '{"model": "openai/gpt-4o-mini", "messages": [{"role": "user", "content": "Hello"}]}'
-```
-
-## Структура
-
-```
-llms_pet/
-├── ZEN.md              # Практики и рекомендации
-├── README.md
-├── .env.example        # Шаблон переменных окружения
-├── docker-compose.yml  # Bifrost AI Gateway + data volume
+# Или только нужный
+docker compose up -d bifrost
 ```
 
 ## Принципы

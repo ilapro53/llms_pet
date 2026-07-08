@@ -1,4 +1,5 @@
 services:
+  # ── Bifrost (maximhq) ──────────────────────────────
   bifrost:
     image: maximhq/bifrost:latest
     container_name: bifrost
@@ -8,5 +9,37 @@ services:
       - bifrost-data:/app/data
     restart: unless-stopped
 
+  # ── AISIX (api7) — Rust AI gateway, needs etcd ─────
+  aisix:
+    image: api7/aisix:latest
+    container_name: aisix
+    ports:
+      - "3000:3000"
+      - "3001:3001"
+    volumes:
+      - ./configs/aisix.yaml:/etc/aisix/config.yaml:ro
+    command: ["--config", "/etc/aisix/config.yaml"]
+    depends_on:
+      etcd:
+        condition: service_started
+    restart: unless-stopped
+
+  etcd:
+    image: bitnami/etcd:3.5
+    container_name: aisix-etcd
+    environment:
+      - ALLOW_NONE_AUTHENTICATION=yes
+      - ETCD_ADVERTISE_CLIENT_URLS=http://etcd:2379
+    ports:
+      - "2379:2379"
+    volumes:
+      - etcd-data:/bitnami/etcd
+    restart: unless-stopped
+
+  # ── Envoy AI Gateway — K8s-native, not in Docker ──
+  # envoy-ai-gateway requires Kubernetes (Envoy Gateway CRDs).
+  # See: https://github.com/envoyproxy/ai-gateway
+
 volumes:
   bifrost-data:
+  etcd-data:
