@@ -14,3 +14,10 @@ Thumbs.db
 *.log
 logs/
 data/
+
+# Encryption keys — never commit
+*.key
+*.pem
+*.crt
+*.env
+!*.env.example
