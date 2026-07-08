@@ -31,7 +31,7 @@ services:
     restart: always
     env_file: configs/.env.infisical
     volumes:
-      - infisical-pg:/var/lib/postgresql/data
+      - ./data/infisical-db/pg:/var/lib/postgresql/data
     networks:
       - infisical
     healthcheck:
@@ -41,7 +41,6 @@ services:
       retries: 10
 
 volumes:
-  infisical-pg:
   infisical-redis:
 
 networks:
