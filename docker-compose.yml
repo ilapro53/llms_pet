@@ -11,14 +11,14 @@ services:
 
   # ── AISIX (api7) — Rust AI gateway, needs etcd ─────
   aisix:
-    image: api7/aisix:latest
+    build: ./services/aisix
     container_name: aisix
     ports:
       - "3000:3000"
       - "3001:3001"
     volumes:
       - ./configs/aisix.yaml:/etc/aisix/config.yaml:ro
-    command: ["--config", "/etc/aisix/config.yaml"]
+      - ./scripts:/scripts:ro
     depends_on:
       etcd:
         condition: service_started
@@ -39,13 +39,13 @@ services:
     restart: unless-stopped
 
   aisix-2:
-    image: api7/aisix:latest
+    build: ./services/aisix
     container_name: aisix-2
     ports:
       - "3002:3000"
     volumes:
       - ./configs/aisix.yaml:/etc/aisix/config.yaml:ro
-    command: ["--config", "/etc/aisix/config.yaml"]
+      - ./scripts:/scripts:ro
     depends_on:
       etcd:
         condition: service_started
