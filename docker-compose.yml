@@ -25,17 +25,19 @@ services:
     restart: unless-stopped
 
   etcd:
-    image: quay.io/coreos/etcd:v3.5.15
+    build: ./services/etcd-secure
     container_name: aisix-etcd
-    command: >
-      etcd
-      --advertise-client-urls http://etcd:2379
-      --listen-client-urls http://0.0.0.0:2379
-      --data-dir /etcd-data
     ports:
       - "2379:2379"
     volumes:
-      - etcd-data:/etcd-data
+      - etcd-cipher-data:/var/lib/etcd-cipher
+      - etcd-key:/etc/etcd
+    cap_add:
+      - SYS_ADMIN
+    devices:
+      - /dev/fuse
+    security_opt:
+      - apparmor:unconfined
     restart: unless-stopped
 
   aisix-2:
@@ -70,4 +72,5 @@ services:
 
 volumes:
   bifrost-data:
-  etcd-data:
+  etcd-cipher-data:
+  etcd-key:
