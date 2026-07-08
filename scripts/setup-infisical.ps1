@@ -17,9 +17,9 @@ POSTGRES_PASSWORD=infisical
 DB_CONNECTION_URI=postgres://infisical:infisical@infisical-db:5432/infisical
 "@
 
-Set-Content "configs/.env.infisical" -Value $envContent -Encoding ASCII
+Set-Content "configs/infisical.secrets.env" -Value $envContent -Encoding ASCII
 
-Write-Host "Created configs/.env.infisical" -ForegroundColor Green
+Write-Host "Created configs/infisical.secrets.env" -ForegroundColor Green
 Write-Host "Encryption key: $encKey" -ForegroundColor Yellow
 Write-Host "Auth secret:    $authSecret" -ForegroundColor Yellow
 Write-Host "Back up these keys. Losing them == losing access to secrets."

@@ -9,8 +9,8 @@ services:
       infisical-redis:
         condition: service_started
     env_file:
-      - configs/infisical.conf
-      - configs/.env.infisical
+      - configs/infisical.conf.env
+      - configs/infisical.secrets.env
     ports:
       - "8081:8080"
     networks:
@@ -32,10 +32,8 @@ services:
     container_name: infisical-db
     restart: always
     env_file:
-      - configs/infisical.conf
-      - configs/.env.infisical
-    volumes:
-      - ./data/infisical-db/pg:/var/lib/postgresql/data
+      - configs/infisical.conf.env
+      - configs/infisical.secrets.env
     networks:
       - infisical
     healthcheck:
