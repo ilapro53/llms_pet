@@ -91,7 +91,7 @@ def ensure_model(display_name, provider_name, model_name, provider_key_id):
 
 
 def main():
-    prefix_pattern = re.compile(r"^AIPROVIDER__([A-Z0-9]+)_(.+)$", re.IGNORECASE)
+    prefix_pattern = re.compile(r"^AIPROVIDER__(.+)_(API_BASE|API_KEY|ADAPTER|MODELS)$", re.IGNORECASE)
     providers = defaultdict(dict)
 
     for key, value in os.environ.items():
