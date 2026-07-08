@@ -2,17 +2,17 @@
 """
 Sync AI providers from Infisical to AISIX.
 
+Two modes:
+  1. Via env vars:  AIPROVIDER__<NAME>_API_BASE=...
+  2. Via Infisical API (preferred):
+       Set INFISICAL_CLIENT_ID + INFISICAL_CLIENT_SECRET + INFISICAL_PROJECT
+       Script fetches secrets from Infisical automatically.
+
 Naming convention in Infisical:
   AIPROVIDER__<NAME>_API_BASE    = https://...
   AIPROVIDER__<NAME>_API_KEY     = sk-...
   AIPROVIDER__<NAME>_ADAPTER     = openai | anthropic | bedrock | ...
   AIPROVIDER__<NAME>_MODELS      = gpt-4o,claude-3,deepseek-v4-flash
-
-Usage:
-  infisical run -- python3 scripts/sync-providers.py
-  # or
-  export $(infisical export --format=dotenv-export)
-  python3 scripts/sync-providers.py
 """
 
 import os
@@ -26,15 +26,56 @@ from urllib.error import HTTPError
 AISIX_ADMIN = os.getenv("AISIX_ADMIN_URL", "http://localhost:3001")
 AISIX_ADMIN_KEY = os.getenv("AISIX_ADMIN_KEY", "admin-local-change-me")
 
-HEADERS = {
+HEADERS = {"Content-Type": "application/json"}
+
+AISIX_HEADERS = {
     "Authorization": f"Bearer {AISIX_ADMIN_KEY}",
     "Content-Type": "application/json",
 }
 
 
-def _req(method, path, body=None):
+# ── Infisical API ─────────────────────────────────────
+
+INFISICAL_URL = os.getenv("INFISICAL_URL", "http://localhost:8081/api")
+
+
+def infisical_auth():
+    cid = os.getenv("INFISICAL_CLIENT_ID")
+    csecret = os.getenv("INFISICAL_CLIENT_SECRET")
+    if not cid or not csecret:
+        return None
+    body = json.dumps({"clientId": cid, "clientSecret": csecret}).encode()
+    req = Request(f"{INFISICAL_URL}/v1/auth/universal-auth/login", data=body, headers=HEADERS)
+    try:
+        with urlopen(req) as resp:
+            return json.loads(resp.read())["accessToken"]
+    except HTTPError as e:
+        print(f"  Infisical auth failed: {e.code} {e.read().decode()[:200]}")
+        return None
+
+
+def infisical_secrets(token):
+    project = os.getenv("INFISICAL_PROJECT")
+    env = os.getenv("INFISICAL_ENV", "dev")
+    if not project or not token:
+        return {}
+    headers = {**HEADERS, "Authorization": f"Bearer {token}"}
+    req = Request(f"{INFISICAL_URL}/v3/secrets?environment={env}&workspaceSlug={project}", headers=headers)
+    try:
+        with urlopen(req) as resp:
+            data = json.loads(resp.read())
+            return {s["secretKey"]: s["secretValue"] for s in data.get("secrets", [])}
+    except HTTPError as e:
+        print(f"  Infisical fetch failed: {e.code} {e.read().decode()[:200]}")
+        return {}
+
+
+# ── AISIX Admin API ────────────────────────────────────
+
+
+def _aisix(method, path, body=None):
     data = json.dumps(body).encode() if body else None
-    req = Request(f"{AISIX_ADMIN}{path}", data=data, headers=HEADERS, method=method)
+    req = Request(f"{AISIX_ADMIN}{path}", data=data, headers=AISIX_HEADERS, method=method)
     try:
         with urlopen(req) as resp:
             return json.loads(resp.read())
@@ -44,11 +85,11 @@ def _req(method, path, body=None):
 
 
 def list_provider_keys():
-    return _req("GET", "/admin/v1/provider_keys") or []
+    return _aisix("GET", "/admin/v1/provider_keys") or []
 
 
 def list_models():
-    return _req("GET", "/admin/v1/models") or []
+    return _aisix("GET", "/admin/v1/models") or []
 
 
 def create_provider_key(name, api_base, adapter, secret):
@@ -62,13 +103,13 @@ def create_provider_key(name, api_base, adapter, secret):
     existing = [p for p in list_provider_keys() if p["value"]["display_name"] == name]
     if existing:
         pid = existing[0]["id"]
-        _req("PUT", f"/admin/v1/provider_keys/{pid}", payload)
-        print(f"  Updated provider key: {name} ({pid})")
+        _aisix("PUT", f"/admin/v1/provider_keys/{pid}", payload)
+        print(f"  Updated provider: {name} ({pid})")
         return pid
     else:
-        result = _req("POST", "/admin/v1/provider_keys", payload)
+        result = _aisix("POST", "/admin/v1/provider_keys", payload)
         pid = result["id"] if result else None
-        print(f"  Created provider key: {name} ({pid})")
+        print(f"  Created provider: {name} ({pid})")
         return pid
 
 
@@ -82,32 +123,50 @@ def ensure_model(display_name, provider_name, model_name, provider_key_id):
     existing = [m for m in list_models() if m["value"]["display_name"] == display_name]
     if existing:
         mid = existing[0]["id"]
-        _req("PUT", f"/admin/v1/models/{mid}", payload)
+        _aisix("PUT", f"/admin/v1/models/{mid}", payload)
         print(f"  Updated model: {display_name} ({mid})")
     else:
-        result = _req("POST", "/admin/v1/models", payload)
+        result = _aisix("POST", "/admin/v1/models", payload)
         mid = result["id"] if result else None
         print(f"  Created model: {display_name} ({mid})")
 
 
-def main():
-    prefix_pattern = re.compile(r"^AIPROVIDER__(.+)_(API_BASE|API_KEY|ADAPTER|MODELS)$", re.IGNORECASE)
-    providers = defaultdict(dict)
+# ── Main ──────────────────────────────────────────────
 
-    for key, value in os.environ.items():
-        m = prefix_pattern.match(key)
+
+def get_secrets():
+    token = infisical_auth()
+    if token:
+        print("  Fetching secrets from Infisical API...")
+        return infisical_secrets(token)
+    print("  Reading secrets from environment variables...")
+    return {**os.environ}
+
+
+def parse_providers(secrets):
+    pattern = re.compile(r"^AIPROVIDER__(.+)_(API_BASE|API_KEY|ADAPTER|MODELS)$", re.IGNORECASE)
+    providers = defaultdict(dict)
+    for key, value in secrets.items():
+        m = pattern.match(key)
         if m:
             name, field = m.group(1).lower(), m.group(2).lower()
             providers[name][field] = value
+    return providers
+
+
+def main():
+    secrets = get_secrets()
+    providers = parse_providers(secrets)
 
     if not providers:
-        print("No AIPROVIDER__* variables found in environment.")
+        print("No AIPROVIDER__* variables found.")
         print()
-        print("Export from Infisical first:")
-        print("  infisical run -- python3 scripts/sync-providers.py")
-        print("  # or")
-        print('  export $(infisical export --format=dotenv-export)')
-        print("  python3 scripts/sync-providers.py")
+        print("Either:")
+        print("  a) Set INFISICAL_CLIENT_ID + INFISICAL_CLIENT_SECRET + INFISICAL_PROJECT")
+        print("     Script will fetch from Infisical API.")
+        print("  b) Export secrets to environment first:")
+        print('     export $(infisical export --format=dotenv-export)')
+        print("     python3 scripts/sync-providers.py")
         sys.exit(1)
 
     for name, config in sorted(providers.items()):
