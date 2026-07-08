@@ -1,0 +1,48 @@
+services:
+  infisical-backend:
+    image: infisical/infisical:latest
+    container_name: infisical-backend
+    restart: unless-stopped
+    depends_on:
+      infisical-db:
+        condition: service_healthy
+      infisical-redis:
+        condition: service_started
+    env_file: configs/.env.infisical
+    ports:
+      - "8081:8080"
+    networks:
+      - infisical
+
+  infisical-redis:
+    image: redis:7-alpine
+    container_name: infisical-redis
+    restart: always
+    environment:
+      - ALLOW_EMPTY_PASSWORD=yes
+    volumes:
+      - infisical-redis:/data
+    networks:
+      - infisical
+
+  infisical-db:
+    image: postgres:14-alpine
+    container_name: infisical-db
+    restart: always
+    env_file: configs/.env.infisical
+    volumes:
+      - infisical-pg:/var/lib/postgresql/data
+    networks:
+      - infisical
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username=infisical"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+
+volumes:
+  infisical-pg:
+  infisical-redis:
+
+networks:
+  infisical:
