@@ -73,7 +73,7 @@ llms_pet/
 │   └── nginx-lb.conf
 ├── scripts/
 │   ├── sync-providers.py
-│   └── setup-infisical.ps1
+│   └── setup-infisical.py
 ├── project-skills/
 │   └── aisix-admin/SKILL.md
 ├── services/
