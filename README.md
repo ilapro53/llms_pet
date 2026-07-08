@@ -9,17 +9,17 @@
 
 ```bash
 # 1. Клонировать
-$> git clone <url>
-$> cd llms_pet
+$ git clone <url>
+$ cd llms_pet
 
 # 2. Скопировать окружение
-$> cp .env.example .env
+$ cp .env.example .env
 
 # 3. Поднять инфраструктуру
-$> docker compose up -d postgres redis qdrant rabbitmq
+$ docker compose up -d postgres redis qdrant rabbitmq
 
 # 4. Запустить сервис (пример)
-$> cd services/api && pip install -r requirements.txt && uvicorn app.main:app --reload
+$ cd services/api && pip install -r requirements.txt && uvicorn app.main:app --reload
 ```
 
 ## Структура
