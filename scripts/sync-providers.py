@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""
+Sync providers from Infisical to AISIX.
+
+Naming convention in Infisical:
+  PROVIDER_<NAME>_API_BASE    = https://...
+  PROVIDER_<NAME>_API_KEY     = sk-...
+  PROVIDER_<NAME>_ADAPTER     = openai | anthropic | bedrock | ...
+  PROVIDER_<NAME>_MODELS      = gpt-4o,claude-3,deepseek-v4-flash
+
+Usage:
+  python3 scripts/sync-providers.py
+"""
+
+import os
+import re
+import sys
+import json
+from collections import defaultdict
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+
+AISIX_ADMIN = os.getenv("AISIX_ADMIN_URL", "http://localhost:3001")
+AISIX_ADMIN_KEY = os.getenv("AISIX_ADMIN_KEY", "admin-local-change-me")
+
+HEADERS = {
+    "Authorization": f"Bearer {AISIX_ADMIN_KEY}",
+    "Content-Type": "application/json",
+}
+
+
+def _req(method, path, body=None):
+    data = json.dumps(body).encode() if body else None
+    req = Request(f"{AISIX_ADMIN}{path}", data=data, headers=HEADERS, method=method)
+    try:
+        with urlopen(req) as resp:
+            return json.loads(resp.read())
+    except HTTPError as e:
+        print(f"  ERROR {method} {path}: {e.code} {e.read().decode()[:200]}")
+        return None
+
+
+def list_provider_keys():
+    return _req("GET", "/admin/v1/provider_keys") or []
+
+
+def list_models():
+    return _req("GET", "/admin/v1/models") or []
+
+
+def create_provider_key(name, api_base, adapter, secret):
+    payload = {
+        "display_name": name,
+        "provider": adapter if adapter else "custom",
+        "api_base": api_base,
+        "adapter": adapter if adapter else "openai",
+        "secret": secret,
+    }
+    existing = [p for p in list_provider_keys() if p["value"]["display_name"] == name]
+    if existing:
+        pid = existing[0]["id"]
+        _req("PUT", f"/admin/v1/provider_keys/{pid}", payload)
+        print(f"  Updated provider key: {name} ({pid})")
+        return pid
+    else:
+        result = _req("POST", "/admin/v1/provider_keys", payload)
+        pid = result["id"] if result else None
+        print(f"  Created provider key: {name} ({pid})")
+        return pid
+
+
+def ensure_model(display_name, provider_name, model_name, provider_key_id):
+    payload = {
+        "display_name": display_name,
+        "provider": provider_name,
+        "model_name": model_name,
+        "provider_key_id": provider_key_id,
+    }
+    existing = [m for m in list_models() if m["value"]["display_name"] == display_name]
+    if existing:
+        mid = existing[0]["id"]
+        _req("PUT", f"/admin/v1/models/{mid}", payload)
+        print(f"  Updated model: {display_name} ({mid})")
+    else:
+        result = _req("POST", "/admin/v1/models", payload)
+        mid = result["id"] if result else None
+        print(f"  Created model: {display_name} ({mid})")
+
+
+def main():
+    prefix_pattern = re.compile(r"^PROVIDER_([^_]+)_(.+)$")
+    providers = defaultdict(dict)
+
+    for key, value in os.environ.items():
+        m = prefix_pattern.match(key)
+        if m:
+            name, field = m.group(1).lower(), m.group(2)
+            providers[name][field] = value
+
+    if not providers:
+        print("No PROVIDER_* variables found in environment.")
+        print()
+        print("Export from Infisical first:")
+        print("  infisical run -- python3 scripts/sync-providers.py")
+        print("  # or")
+        print('  export $(infisical export --format=dotenv-export)')
+        print("  python3 scripts/sync-providers.py")
+        sys.exit(1)
+
+    for name, config in sorted(providers.items()):
+        api_base = config.get("api_base") or config.get("API_BASE")
+        api_key = config.get("api_key") or config.get("API_KEY")
+        adapter = config.get("adapter") or config.get("ADAPTER") or "openai"
+        models_raw = config.get("models") or config.get("MODELS") or ""
+
+        if not api_base or not api_key:
+            print(f"  Skipping {name}: missing API_BASE or API_KEY")
+            continue
+
+        print(f"\nProvider: {name} ({adapter})")
+        print(f"  API: {api_base}")
+        models = [m.strip() for m in models_raw.split(",") if m.strip()]
+
+        pk_id = create_provider_key(name, api_base, adapter, api_key)
+        if not pk_id:
+            continue
+
+        for model_name in models:
+            ensure_model(model_name, adapter, model_name, pk_id)
+
+
+if __name__ == "__main__":
+    main()
