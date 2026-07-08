@@ -2,13 +2,17 @@
 """
 Sync AI providers from Infisical to AISIX.
 
-Two modes:
-  1. Via env vars:  AIPROVIDER__<NAME>_API_BASE=...
-  2. Via Infisical API (preferred):
-       Set INFISICAL_CLIENT_ID + INFISICAL_CLIENT_SECRET + INFISICAL_PROJECT (workspace ID)
-       Script fetches secrets from Infisical automatically.
+Reads AIPROVIDER__* variables from environment and creates/updates
+providers in AISIX.
 
-Naming convention in Infisical:
+Usage:
+  infisical run -- python3 scripts/sync-providers.py
+  # or
+  export $(infisical export --format=dotenv-export)
+  python3 scripts/sync-providers.py
+  # or just set vars in shell and run
+
+Naming convention:
   AIPROVIDER__<NAME>_API_BASE    = https://...
   AIPROVIDER__<NAME>_API_KEY     = sk-...
   AIPROVIDER__<NAME>_ADAPTER     = openai | anthropic | bedrock | ...
@@ -26,39 +30,10 @@ from urllib.error import HTTPError
 AISIX_ADMIN = os.getenv("AISIX_ADMIN_URL", "http://localhost:3001")
 AISIX_ADMIN_KEY = os.getenv("AISIX_ADMIN_KEY", "admin-local-change-me")
 
-HEADERS = {"Content-Type": "application/json"}
-
 AISIX_HEADERS = {
     "Authorization": f"Bearer {AISIX_ADMIN_KEY}",
     "Content-Type": "application/json",
 }
-
-
-# ── Infisical API ─────────────────────────────────────
-
-INFISICAL_URL = os.getenv("INFISICAL_URL", "http://localhost:8081/api")
-
-
-def infisical_auth():
-    cid = os.getenv("INFISICAL_CLIENT_ID")
-    csecret = os.getenv("INFISICAL_CLIENT_SECRET")
-    if not cid or not csecret:
-        return None
-    body = json.dumps({"clientId": cid, "clientSecret": csecret}).encode()
-    req = Request(f"{INFISICAL_URL}/v1/auth/universal-auth/login", data=body, headers=HEADERS)
-    try:
-        with urlopen(req) as resp:
-            return json.loads(resp.read())["accessToken"]
-    except HTTPError as e:
-        print(f"  Infisical auth failed: {e.code} {e.read().decode()[:200]}")
-        return None
-
-
-def infisical_secrets(token):
-    project = os.getenv("INFISICAL_PROJECT")
-    env = os.getenv("INFISICAL_ENV", "dev")
-    if not project or not token:
-        return {}
     headers = {**HEADERS, "Authorization": f"Bearer {token}"}
     req = Request(f"{INFISICAL_URL}/v3/secrets?environment={env}&workspaceId={project}", headers=headers)
     try:
@@ -134,39 +109,25 @@ def ensure_model(display_name, provider_name, model_name, provider_key_id):
 # ── Main ──────────────────────────────────────────────
 
 
-def get_secrets():
-    token = infisical_auth()
-    if token:
-        print("  Fetching secrets from Infisical API...")
-        return infisical_secrets(token)
-    print("  Reading secrets from environment variables...")
-    return {**os.environ}
-
-
-def parse_providers(secrets):
+def main():
     pattern = re.compile(r"^AIPROVIDER__(.+)_(API_BASE|API_KEY|ADAPTER|MODELS)$", re.IGNORECASE)
     providers = defaultdict(dict)
-    for key, value in secrets.items():
+
+    for key, value in os.environ.items():
         m = pattern.match(key)
         if m:
             name, field = m.group(1).lower(), m.group(2).lower()
             providers[name][field] = value
-    return providers
-
-
-def main():
-    secrets = get_secrets()
-    providers = parse_providers(secrets)
 
     if not providers:
-        print("No AIPROVIDER__* variables found.")
+        print("No AIPROVIDER__* variables found in environment.")
         print()
-        print("Either:")
-        print("  a) Set INFISICAL_CLIENT_ID + INFISICAL_CLIENT_SECRET + INFISICAL_PROJECT (workspace ID)")
-        print("     Script will fetch from Infisical API.")
-        print("  b) Export secrets to environment first:")
-        print('     export $(infisical export --format=dotenv-export)')
-        print("     python3 scripts/sync-providers.py")
+        print("Set env vars or run via:")
+        print('  set AIPROVIDER__OPENCODE_GO_API_BASE=https://...')
+        print("  python3 scripts/sync-providers.py")
+        print("  # or")
+        print('  export $(infisical export --format=dotenv-export)')
+        print("  python3 scripts/sync-providers.py")
         sys.exit(1)
 
     for name, config in sorted(providers.items()):
