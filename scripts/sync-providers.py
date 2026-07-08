@@ -5,7 +5,7 @@ Sync AI providers from Infisical to AISIX.
 Two modes:
   1. Via env vars:  AIPROVIDER__<NAME>_API_BASE=...
   2. Via Infisical API (preferred):
-       Set INFISICAL_CLIENT_ID + INFISICAL_CLIENT_SECRET + INFISICAL_PROJECT
+       Set INFISICAL_CLIENT_ID + INFISICAL_CLIENT_SECRET + INFISICAL_PROJECT (workspace ID)
        Script fetches secrets from Infisical automatically.
 
 Naming convention in Infisical:
@@ -60,7 +60,7 @@ def infisical_secrets(token):
     if not project or not token:
         return {}
     headers = {**HEADERS, "Authorization": f"Bearer {token}"}
-    req = Request(f"{INFISICAL_URL}/v3/secrets?environment={env}&workspaceSlug={project}", headers=headers)
+    req = Request(f"{INFISICAL_URL}/v3/secrets?environment={env}&workspaceId={project}", headers=headers)
     try:
         with urlopen(req) as resp:
             data = json.loads(resp.read())
@@ -162,7 +162,7 @@ def main():
         print("No AIPROVIDER__* variables found.")
         print()
         print("Either:")
-        print("  a) Set INFISICAL_CLIENT_ID + INFISICAL_CLIENT_SECRET + INFISICAL_PROJECT")
+        print("  a) Set INFISICAL_CLIENT_ID + INFISICAL_CLIENT_SECRET + INFISICAL_PROJECT (workspace ID)")
         print("     Script will fetch from Infisical API.")
         print("  b) Export secrets to environment first:")
         print('     export $(infisical export --format=dotenv-export)')
