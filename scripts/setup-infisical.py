@@ -33,7 +33,7 @@ def main():
     parser = argparse.ArgumentParser(description="Generate Infisical secrets file")
     parser.add_argument("-e", "--encryption-key", help="ENCRYPTION_KEY (default: random hex)")
     parser.add_argument("-a", "--auth-secret", help="AUTH_SECRET (default: random base64)")
-    parser.add_argument("-u", "--pg-user", help="POSTGRES_USER (default: random)")
+    parser.add_argument("-u", "--pg-user", help="POSTGRES_USER (\"default: infisical\")")
     parser.add_argument("-p", "--pg-password", help="POSTGRES_PASSWORD (default: random)")
     parser.add_argument("-c", "--create", action="store_true", help="Create the secrets file")
     args = parser.parse_args()
