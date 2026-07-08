@@ -1,4 +1,5 @@
-# Generates Infisical encryption keys and creates .env.infisical
+# Generates Infisical secrets file (gitignored).
+# Config is in configs/infisical.conf (committed).
 
 $ErrorActionPreference = "Stop"
 
@@ -8,29 +9,12 @@ $encKey = python3 -c "import secrets; print(secrets.token_hex(16))"
 $authSecret = python3 -c "import secrets, base64; print(base64.b64encode(secrets.token_bytes(32)).decode())"
 
 $envContent = @"
-# === INFISICAL ===
-NODE_ENV=production
-
-# DNS / domain (not used locally)
-SITE_URL=http://localhost:8081
-
-# Encryption (generate once, save securely)
+# Infisical secrets — DO NOT COMMIT
 ENCRYPTION_KEY=$encKey
 AUTH_SECRET=$authSecret
-
-# PostgreSQL
-DB_CONNECTION_URI=postgres://infisical:infisical@infisical-db:5432/infisical
-POSTGRES_HOST=infisical-db
-POSTGRES_PORT=5432
 POSTGRES_USER=infisical
 POSTGRES_PASSWORD=infisical
-POSTGRES_DB=infisical
-
-# Redis
-REDIS_URL=redis://infisical-redis:6379
-
-# Admin
-# (set SMTP to enable user invites)
+DB_CONNECTION_URI=postgres://infisical:infisical@infisical-db:5432/infisical
 "@
 
 Set-Content "configs/.env.infisical" -Value $envContent -Encoding ASCII
