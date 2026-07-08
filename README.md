@@ -7,20 +7,22 @@
 
 ## Сервисы
 
-- **Bifrost** — API Gateway / прокси для LLM. Единая точка входа к OpenAI, Anthropic
-  и локальным моделям. Роутинг по имени модели, единый интерфейс.
+- **Bifrost** — AI Gateway на Go от maximhq. Единый OpenAI-совместимый API для 23+
+  провайдеров, Web UI, автоматический failover, балансировка, semantic caching.
 
 ## Быстрый старт
 
 ```bash
-# 1. Скопировать окружение
-cp .env.example .env   # добавить API-ключи
-
-# 2. Запустить Bifrost
+# 1. Запустить Bifrost
 docker compose up -d
 
-# 3. Проверить
-curl http://localhost:8000/health
+# 2. Открыть Web UI
+open http://localhost:8080
+
+# 3. Сделать запрос
+curl http://localhost:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "openai/gpt-4o-mini", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
 
 ## Структура
@@ -30,17 +32,7 @@ llms_pet/
 ├── ZEN.md              # Практики и рекомендации
 ├── README.md
 ├── .env.example        # Шаблон переменных окружения
-├── docker-compose.yml  # Инфраструктура
-└── services/
-    └── bifrost/        # API Gateway / LLM Proxy
-        ├── Dockerfile
-        ├── requirements.txt
-        └── app/
-            ├── main.py
-            ├── config.py
-            ├── routers/     # chat, admin
-            ├── providers/   # openai, anthropic, local
-            └── middleware/  # logging
+├── docker-compose.yml  # Bifrost AI Gateway + data volume
 ```
 
 ## Принципы
