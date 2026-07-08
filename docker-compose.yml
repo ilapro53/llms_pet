@@ -6,7 +6,7 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - bifrost-data:/app/data
+      - ./data/bifrost:/app/data
     restart: unless-stopped
 
   # ── AISIX (api7) — Rust AI gateway, needs etcd ─────
@@ -25,19 +25,17 @@ services:
     restart: unless-stopped
 
   etcd:
-    build: ./services/etcd-secure
+    image: quay.io/coreos/etcd:v3.5.15
     container_name: aisix-etcd
+    command: >
+      etcd
+      --advertise-client-urls http://etcd:2379
+      --listen-client-urls http://0.0.0.0:2379
+      --data-dir /etcd-data
     ports:
       - "2379:2379"
     volumes:
-      - etcd-cipher-data:/var/lib/etcd-cipher
-      - etcd-key:/etc/etcd
-    cap_add:
-      - SYS_ADMIN
-    devices:
-      - /dev/fuse
-    security_opt:
-      - apparmor:unconfined
+      - ./data/etcd/data:/etcd-data
     restart: unless-stopped
 
   aisix-2:
@@ -69,8 +67,3 @@ services:
   # ── Envoy AI Gateway — K8s-native, not in Docker ──
   # envoy-ai-gateway requires Kubernetes (Envoy Gateway CRDs).
   # See: https://github.com/envoyproxy/ai-gateway
-
-volumes:
-  bifrost-data:
-  etcd-cipher-data:
-  etcd-key:

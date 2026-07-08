@@ -29,6 +29,10 @@ sleep 1
 trap "kill $GOCRYPT_PID 2>/dev/null || true" EXIT
 
 exec etcd \
+    --name default \
+    --initial-cluster default=http://localhost:2380 \
+    --initial-advertise-peer-urls http://0.0.0.0:2380 \
+    --initial-cluster-state new \
     --advertise-client-urls http://etcd:2379 \
     --listen-client-urls http://0.0.0.0:2379 \
     --data-dir "$PLAIN_DIR"
