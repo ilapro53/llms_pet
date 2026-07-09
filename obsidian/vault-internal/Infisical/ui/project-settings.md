@@ -20,6 +20,10 @@
 - Project slug (текстовое поле)
 - Project description (текстовое поле)
 
+**Organization ID** — находится в `Organization > Settings > General > Organization Details`
+
+**Workspace (Project) ID** — находится в `... > Project Settings > General > Copy Project ID`
+
 **Audit Logs Retention** — дней хранения логов (0 = без ограничения)
 **Delete Protection** — чекбокс защиты от удаления
 **Danger Zone:**
