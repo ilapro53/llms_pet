@@ -19,6 +19,7 @@ services:
     volumes:
       - ./configs/aisix.yaml:/etc/aisix/config.yaml:ro
       - ./scripts:/scripts:ro
+      - ./services/aisix/entrypoint.sh:/entrypoint.sh
     env_file: secrets/aisix.env
     depends_on:
       etcd:
@@ -63,6 +64,7 @@ services:
     volumes:
       - ./configs/aisix.yaml:/etc/aisix/config.yaml:ro
       - ./scripts:/scripts:ro
+      - ./services/aisix/entrypoint.sh:/entrypoint.sh
     env_file: secrets/aisix.env
     depends_on:
       etcd:
