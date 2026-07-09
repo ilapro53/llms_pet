@@ -2,7 +2,24 @@
 set -eu
 
 CONFIG_PATH="${AISIX_CONFIG_PATH:-/etc/aisix/config.yaml}"
+unset AISIX_CONFIG_PATH
 
+# Start AISIX in background
+echo "[aisix-entrypoint] starting aisix server..."
+/usr/local/bin/aisix --config "$CONFIG_PATH" &
+AISIX_PID=$!
+
+# Wait for AISIX admin API to be ready
+echo "[aisix-entrypoint] waiting for AISIX to be ready..."
+for i in $(seq 1 30); do
+    if curl -sf http://localhost:3001/admin/v1/health -H "Authorization: Bearer ${AISIX_ADMIN_KEY:-admin-local-change-me}" >/dev/null 2>&1; then
+        echo "[aisix-entrypoint] AISIX ready"
+        break
+    fi
+    sleep 1
+done
+
+# Run sync-providers if Infisical credentials are available
 if command -v infisical >/dev/null 2>&1 && \
    [ -n "${INFISICAL_CLIENT_ID:-}" ] && \
    [ -n "${INFISICAL_CLIENT_SECRET:-}" ]; then
@@ -35,9 +52,11 @@ except Exception:
     else
         echo "[aisix-entrypoint] auth failed, skipping sync"
     fi
+elif command -v python3 >/dev/null 2>&1; then
+    echo "[aisix-entrypoint] running sync-providers from env..."
+    python3 /scripts/sync-providers.py || true
 fi
 
-unset AISIX_CONFIG_PATH
-
-echo "[aisix-entrypoint] starting aisix server..."
-exec /usr/local/bin/aisix --config "$CONFIG_PATH"
+# Keep AISIX in foreground
+echo "[aisix-entrypoint] AISIX running (PID $AISIX_PID)"
+wait $AISIX_PID
