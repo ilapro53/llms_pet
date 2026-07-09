@@ -14,7 +14,8 @@ Thumbs.db
 *.log
 logs/
 data/
-secrets/
+secrets/*
+!secrets/*.env.example
 
 # Secrets — never commit
 *.key
@@ -23,5 +24,4 @@ secrets/
 *.env
 .env.*
 !*.env.example
-!*.secrets.example.env
 !example.env
