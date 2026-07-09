@@ -24,4 +24,5 @@ secrets/*
 *.env
 .env.*
 !*.env.example
+!*.conf.env
 !example.env
