@@ -99,77 +99,89 @@ def ensure_model(display_name, provider_name, model_name, provider_key_id):
         print(f"  Created model: {display_name} ({mid})")
 
 
-def _sync_aisix_keys():
-    """Fetch secrets from Infisical /aisix_keys folder and create API keys."""
+def _infisical_fetch(token, path):
+    """Fetch secrets from an Infisical folder path using a valid token."""
+    api = os.environ.get("INFISICAL_API_URL", "http://infisical-backend:8080/api")
+    ws = os.environ.get("INFISICAL_PROJECT_ID", "")
+    env = os.environ.get("INFISICAL_ENV", "dev")
+    hdr = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    url = f"{api}/v4/secrets?environment={env}&projectId={ws}&secretPath={path}"
+    r = Request(url, headers=hdr)
+    return json.loads(urlopen(r).read()).get("secrets", [])
+
+
+def _infisical_token():
     cid = os.environ.get("INFISICAL_CLIENT_ID", "")
     csec = os.environ.get("INFISICAL_CLIENT_SECRET", "")
-    ws = os.environ.get("INFISICAL_PROJECT_ID", "")
+    if not all([cid, csec]):
+        return None
     api = os.environ.get("INFISICAL_API_URL", "http://infisical-backend:8080/api")
-    env = os.environ.get("INFISICAL_ENV", "dev")
-    if not all([cid, csec, ws]):
-        return
+    body = json.dumps({"clientId": cid, "clientSecret": csec}).encode()
+    r = Request(api + "/v1/auth/universal-auth/login", data=body, headers=HEADERS)
+    return json.loads(urlopen(r).read())["accessToken"]
 
+
+def _sync_aisix_providers(token):
+    """Fetch AIPROVIDER_* from /aisix_ai_providers folder and sync to AISIX."""
     try:
-        body = json.dumps({"clientId": cid, "clientSecret": csec}).encode()
-        r = Request(api + "/v1/auth/universal-auth/login", data=body, headers=HEADERS)
-        token = json.loads(urlopen(r).read())["accessToken"]
-        hdr = {**HEADERS, "Authorization": f"Bearer {token}"}
-
-        url = f"{api}/v4/secrets?environment={env}&projectId={ws}&secretPath=/aisix_keys"
-        r2 = Request(url, headers=hdr)
-        data = json.loads(urlopen(r2).read())
-        folder_secrets = data.get("secrets", [])
-
-        # Collect models from AIPROVIDER env vars AND from root Infisical secrets
-        all_models = set()
-        pattern = re.compile(r"^AIPROVIDER__(.+)_MODELS$", re.IGNORECASE)
-        for key, value in os.environ.items():
-            m = pattern.match(key)
+        secs = _infisical_fetch(token, "/aisix_ai_providers")
+        if not secs:
+            return
+        providers = defaultdict(dict)
+        aip_pattern = re.compile(r"^AIPROVIDER__(.+)_(API_BASE|API_KEY|ADAPTER|MODELS)$", re.IGNORECASE)
+        for s in secs:
+            m = aip_pattern.match(s["secretKey"])
             if m:
-                for model in value.split(","):
-                    m_name = model.strip()
-                    if m_name:
-                        all_models.add(m_name)
-        # Also fetch root secrets from Infisical to get models if env vars not available
-        try:
-            root_url = f"{api}/v4/secrets?environment={env}&projectId={ws}&secretPath=/"
-            r3 = Request(root_url, headers=hdr)
-            root_data = json.loads(urlopen(r3).read())
-            for s in root_data.get("secrets", []):
-                m = pattern.match(s["secretKey"])
-                if m:
-                    for model in s["secretValue"].split(","):
-                        m_name = model.strip()
-                        if m_name:
-                            all_models.add(m_name)
-        except Exception:
-            pass
+                providers[m.group(1).lower()][m.group(2).lower()] = s["secretValue"]
+        for name, config in providers.items():
+            api_base = config.get("api_base")
+            api_key = config.get("api_key")
+            adapter = config.get("adapter", "openai")
+            models_raw = config.get("models", "")
+            if not api_base or not api_key:
+                continue
+            pk = create_provider_key(name, api_base, adapter, api_key)
+            if not pk:
+                continue
+            for model_name in [m.strip() for m in models_raw.split(",") if m.strip()]:
+                ensure_model(model_name, adapter, model_name, pk)
+            print(f"  Synced AIPROVIDER: {name}")
+    except Exception:
+        pass
 
-        if not folder_secrets:
+
+def _sync_aisix_keys(token):
+    """Fetch API keys from /aisix_keys folder and create AISIX API keys."""
+    try:
+        secs = _infisical_fetch(token, "/aisix_keys")
+        if not secs:
             return
 
-        existing_keys = _aisix("GET", "/admin/v1/apikeys") or []
-        folder_hashes = set()
+        # Collect models from /aisix_ai_providers (or root for backwards compat)
+        all_models = set()
+        for folder in ["/aisix_ai_providers", "/"]:
+            try:
+                for s in _infisical_fetch(token, folder):
+                    if s["secretKey"].upper().endswith("_MODELS"):
+                        for m in s["secretValue"].split(","):
+                            m = m.strip()
+                            if m:
+                                all_models.add(m)
+                if all_models:
+                    break
+            except Exception:
+                pass
 
-        for s in folder_secrets:
-            plain = s["secretValue"]
-            key_hash = hashlib.sha256(plain.encode()).hexdigest()
-            folder_hashes.add(key_hash)
-            payload = {"key_hash": key_hash, "allowed_models": sorted(all_models)}
-            match = [k for k in existing_keys if k["value"]["key_hash"] == key_hash]
+        existing = _aisix("GET", "/admin/v1/apikeys") or []
+        for s in secs:
+            kh = hashlib.sha256(s["secretValue"].encode()).hexdigest()
+            payload = {"key_hash": kh, "allowed_models": sorted(all_models)}
+            match = [k for k in existing if k["value"]["key_hash"] == kh]
             if match:
                 _aisix("PUT", f"/admin/v1/apikeys/{match[0]['id']}", payload)
             else:
                 _aisix("POST", "/admin/v1/apikeys", payload)
             print(f"  Sync'd API key: {s['secretKey']} ({len(all_models)} models)")
-
-        # Remove keys that were from aisix_keys but no longer in folder
-        for k in existing_keys:
-            kh = k["value"]["key_hash"]
-            if kh not in folder_hashes:
-                # Check if this key was previously in /aisix_keys (no way to know)
-                # Skip deletion for now — only remove if explicitly named
-                pass
     except Exception as e:
         print(f"  Sync aisix_keys failed: {e}")
 
@@ -188,9 +200,15 @@ def main():
             providers[name][field] = value
 
     if not providers:
-        print("No AIPROVIDER__* variables found in environment.")
-        print("Syncing API keys from /aisix_keys folder...")
-        _sync_aisix_keys()
+        print("No AIPROVIDER__* env vars. Trying Infisical API...")
+
+    token = _infisical_token()
+    if token:
+        if not providers:
+            _sync_aisix_providers(token)
+        _sync_aisix_keys(token)
+    elif not providers:
+        print("No Infisical credentials available.")
         return
 
     for name, config in sorted(providers.items()):
