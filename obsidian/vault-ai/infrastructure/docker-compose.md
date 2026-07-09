@@ -37,6 +37,17 @@ docker compose build aisix aisix-2
 docker compose build etcd  # only if using etcd-secure
 ```
 
+## История: env-файлы
+
+В сессии `session-ses_0be8.md` была временная inconsistency: `aisix` и `aisix-2` 
+читали разные env-файлы (осталось после неудачного edit в сессии). Исправлено 
+коммитами `75f47e1` и `a5a577a` — теперь оба используют `secrets/aisix.env`.
+
+## Envoy AI Gateway
+Закомментирован в `docker-compose.yml`. Требует Kubernetes (Envoy Gateway CRDs).
+Репозиторий: https://github.com/envoyproxy/ai-gateway. Папка в vault-internal создана,
+но сервис не развёрнут.
+
 ## Networks
 - Both compose files share `llms_pet_default` by default
 - Infisical creates `llms_pet_infisical`

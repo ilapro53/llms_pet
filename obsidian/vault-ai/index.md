@@ -20,3 +20,13 @@
 ## Операции
 - [[operations/backup]] — бекап и восстановление
 - [[operations/troubleshooting]] — частые проблемы и решения
+
+## Связанные vaults
+- `../vault-internal/Infisical/ui/` — навигация по Infisical UI (пути, Access Control, Machine Identity)
+- `../vault-internal/Infisical/ui/access-control.md` — создание Machine Identity (Organization > Access Control)
+- `../vault-internal/Infisical/ui/project-settings.md` — где найти Project ID
+
+## История разработки
+- `session-ses_0be8.md` — сессия создания vault и настройки Infisical. Содержит исправления
+  путей UI (Organization vs Project, роль Member vs Admin) и рефакторинг env-файлов.
+
