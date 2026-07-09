@@ -26,8 +26,10 @@ services:
       etcd:
         condition: service_started
     networks:
-      - default
-      - infisical
+      default:
+      infisical:
+        aliases:
+          - aisix.local
     restart: unless-stopped
 
   etcd:
