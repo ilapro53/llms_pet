@@ -12,7 +12,7 @@
 
 ### После создания
 Добавить Identity в проект:
-- В Identity → **Projects** → **Add to Project** → выбрать проект → роль **Admin**
+- В Identity → **Projects** → **Add to Project** → выбрать проект → роль **Member**
 
 ## Project Level
 Путь: `<Проект> > Administration > Access Control`
