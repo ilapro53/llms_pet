@@ -19,9 +19,13 @@ services:
     volumes:
       - ./configs/aisix.yaml:/etc/aisix/config.yaml:ro
       - ./scripts:/scripts:ro
+    env_file: configs/infisical.secrets.env
     depends_on:
       etcd:
         condition: service_started
+    networks:
+      - default
+      - infisical
     restart: unless-stopped
 
   etcd:
@@ -38,19 +42,6 @@ services:
       - ./data/etcd/data:/etcd-data
     restart: unless-stopped
 
-  aisix-2:
-    build: ./services/aisix
-    container_name: aisix-2
-    ports:
-      - "3002:3000"
-    volumes:
-      - ./configs/aisix.yaml:/etc/aisix/config.yaml:ro
-      - ./scripts:/scripts:ro
-    depends_on:
-      etcd:
-        condition: service_started
-    restart: unless-stopped
-
   # ── Load Balancer (nginx) ─────────────────────────
   lb:
     image: nginx:alpine
@@ -64,6 +55,28 @@ services:
       - aisix-2
     restart: unless-stopped
 
+  aisix-2:
+    build: ./services/aisix
+    container_name: aisix-2
+    ports:
+      - "3002:3000"
+    volumes:
+      - ./configs/aisix.yaml:/etc/aisix/config.yaml:ro
+      - ./scripts:/scripts:ro
+    env_file: configs/infisical.secrets.env
+    depends_on:
+      etcd:
+        condition: service_started
+    networks:
+      - default
+      - infisical
+    restart: unless-stopped
+
   # ── Envoy AI Gateway — K8s-native, not in Docker ──
   # envoy-ai-gateway requires Kubernetes (Envoy Gateway CRDs).
   # See: https://github.com/envoyproxy/ai-gateway
+
+networks:
+  infisical:
+    external: true
+    name: llms_pet_infisical
