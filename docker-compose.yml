@@ -19,7 +19,7 @@ services:
     volumes:
       - ./configs/aisix.yaml:/etc/aisix/config.yaml:ro
       - ./scripts:/scripts:ro
-    env_file: configs/infisical.secrets.env
+    env_file: configs/aisix.secrets.env
     depends_on:
       etcd:
         condition: service_started
@@ -63,7 +63,7 @@ services:
     volumes:
       - ./configs/aisix.yaml:/etc/aisix/config.yaml:ro
       - ./scripts:/scripts:ro
-    env_file: configs/infisical.secrets.env
+    env_file: configs/aisix.secrets.env
     depends_on:
       etcd:
         condition: service_started

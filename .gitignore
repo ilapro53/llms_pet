@@ -23,3 +23,4 @@ data/
 .env.*
 !*.env.example
 !*.secrets.example.env
+!example.env
