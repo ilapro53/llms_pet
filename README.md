@@ -133,6 +133,67 @@ llms_pet/
 └── .gitignore
 ```
 
+## Бекап и восстановление
+
+### Что бекапить
+
+| Данные | Где | Критичность |
+|--------|-----|-------------|
+| `secrets/infisical.env` | файл (gitignored) | ⚠️ без `ENCRYPTION_KEY` БД не расшифровать |
+| `secrets/aisix.env` | файл (gitignored) | 🔄 легко восстановить через UI |
+| `data/infisical-db/pg/` | bind mount | 💾 все AIPROVIDER секреты |
+| `data/etcd/data/` | bind mount | 🔄 восстанавливается `sync-providers.py` |
+| `data/bifrost/` | bind mount | 🔄 настройки Bifrost |
+
+### Полный бэкап
+
+```bash
+# Остановить всё
+docker compose down
+docker compose -f docker-compose.infisical.yml down
+
+# Скопировать данные
+$backup = "backup-$(Get-Date -Format 'yyyy-MM-dd')"
+New-Item -ItemType Directory -Path $backup
+Copy-Item "secrets" -Destination "$backup/secrets" -Recurse
+Copy-Item "data/infisical-db/pg" -Destination "$backup/pg" -Recurse
+Copy-Item "data/etcd/data" -Destination "$backup/etcd" -Recurse
+```
+
+### Полное восстановление
+
+```bash
+# Остановить всё
+docker compose down -v 2>$null
+docker compose -f docker-compose.infisical.yml down -v 2>$null
+
+# Восстановить секреты и данные
+Copy-Item "$backup/secrets" -Destination "." -Recurse
+Copy-Item "$backup/pg" -Destination "data/infisical-db/pg" -Recurse
+Copy-Item "$backup/etcd" -Destination "data/etcd/data" -Recurse
+
+# Перезапустить всё
+docker compose -f docker-compose.infisical.yml up -d
+docker compose up -d
+```
+
+### Восстановление после полной потери (нет бэкапа)
+
+```bash
+# 1. Заново сгенерировать ключи Infisical
+python3 scripts/setup-infisical.py --create
+
+# 2. Поднять Infisical
+docker compose -f docker-compose.infisical.yml up -d
+
+# 3. Открыть http://localhost:8081, зарегистрировать админа,
+#    создать проект AI Keys, добавить AIPROVIDER__* секреты,
+#    создать Machine Identity, заполнить secrets/aisix.env
+
+# 4. Поднять кластер
+docker compose up -d
+```
+
 ## Принципы
 
 Основные принципы проекта описаны в [`ZEN.md`](ZEN.md). Кратко:
