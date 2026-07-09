@@ -16,7 +16,7 @@ import base64
 import argparse
 from getpass import getpass
 
-path = "configs/infisical.secrets.env"
+path = "secrets/infisical.env"
 
 
 def gen_hex(n=16):

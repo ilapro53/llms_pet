@@ -10,7 +10,7 @@ services:
         condition: service_started
     env_file:
       - configs/infisical.conf.env
-      - configs/infisical.secrets.env
+      - secrets/infisical.env
     ports:
       - "8081:8080"
     networks:
@@ -33,7 +33,7 @@ services:
     restart: always
     env_file:
       - configs/infisical.conf.env
-      - configs/infisical.secrets.env
+      - secrets/infisical.env
     networks:
       - infisical
     healthcheck:
