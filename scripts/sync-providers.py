@@ -23,6 +23,7 @@ import os
 import re
 import sys
 import json
+import hashlib
 from collections import defaultdict
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -141,9 +142,10 @@ def main():
         for model_name in models:
             ensure_model(model_name, adapter, model_name, pk_id)
 
-    # Create API key if AIPROVIDER_API_KEY_HASH is set
-    key_hash = os.environ.get("AIPROVIDER_API_KEY_HASH", "")
-    if key_hash:
+    # Create API key if AIPROVIDER_API_KEY is set (plaintext, hashed on-the-fly)
+    api_key_plain = os.environ.get("AIPROVIDER_API_KEY", "")
+    if api_key_plain:
+        key_hash = hashlib.sha256(api_key_plain.encode()).hexdigest()
         all_models = set()
         for config in providers.values():
             for m in config.get("models", "").split(","):
