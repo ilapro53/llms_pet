@@ -1,29 +1,21 @@
 #!/usr/bin/env python3
-"""Webhook receiver + poller for Infisical secret changes.
+"""Webhook receiver for Infisical secret change notifications.
 
-Listens on WEBHOOK_PORT (default 8082) for POST webhooks.
-Also polls Infisical every POLL_INTERVAL seconds (default 30).
-Both trigger sync-providers.py on change.
+Listens on WEBHOOK_PORT (default 8082) for POST /webhook/update.
+Runs sync-providers.py on each trigger.
 """
 
 import os
 import sys
-import json
-import time
-import hashlib
 import subprocess
 from http.server import HTTPServer, BaseHTTPRequestHandler
 
 SYNC_SCRIPT = "/scripts/sync-providers.py"
 PORT = int(os.environ.get("WEBHOOK_PORT", "8082"))
 TOKEN = os.environ.get("WEBHOOK_TOKEN", "")
-POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", "30"))
-
-_last_state = ""
 
 
 def run_sync(trigger="trigger"):
-    global _last_state
     print(f"[webhook] running sync ({trigger})...")
     try:
         result = subprocess.run(
@@ -36,40 +28,6 @@ def run_sync(trigger="trigger"):
             print(f"[webhook] sync failed (exit {result.returncode})")
     except Exception as e:
         print(f"[webhook] sync error: {e}")
-
-
-def poll_loop():
-    from urllib.request import Request, urlopen
-    cid = os.environ.get("INFISICAL_CLIENT_ID", "")
-    csec = os.environ.get("INFISICAL_CLIENT_SECRET", "")
-    api_url = os.environ.get("INFISICAL_API_URL", "http://infisical-backend:8080/api")
-    project_id = os.environ.get("INFISICAL_PROJECT_ID", "")
-    env = os.environ.get("INFISICAL_ENV", "dev")
-
-    if not all([cid, csec, project_id]):
-        return
-
-    while True:
-        try:
-            body = json.dumps({
-                "clientId": cid, "clientSecret": csec
-            }).encode()
-            r = Request(f"{api_url}/v1/auth/universal-auth/login",
-                        data=body, headers={"Content-Type": "application/json"})
-            token = json.loads(urlopen(r, timeout=10).read())["accessToken"]
-            r2 = Request(f"{api_url}/v3/secrets?environment={env}&workspaceId={project_id}",
-                         headers={"Authorization": f"Bearer {token}"})
-            data = json.loads(urlopen(r2, timeout=10).read())
-            state = hashlib.md5(json.dumps(data, sort_keys=True).encode()).hexdigest()
-
-            global _last_state
-            if _last_state and state != _last_state:
-                print("[webhook] poll: secrets changed")
-                run_sync("poll")
-            _last_state = state
-        except Exception as e:
-            pass
-        time.sleep(POLL_INTERVAL)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -94,11 +52,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    from threading import Thread
-    poller = Thread(target=poll_loop, daemon=True)
-    poller.start()
-    print(f"[webhook] poller started (interval={POLL_INTERVAL}s)")
-
     server = HTTPServer(("0.0.0.0", PORT), Handler)
     print(f"[webhook] listening on :{PORT}")
     try:
