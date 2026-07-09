@@ -16,6 +16,7 @@ services:
     ports:
       - "3000:3000"
       - "3001:3001"
+      - "8082:8082"
     volumes:
       - ./configs/aisix.yaml:/etc/aisix/config.yaml:ro
       - ./scripts:/scripts:ro

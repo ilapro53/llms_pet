@@ -55,5 +55,10 @@ PYEOF
     fi
 done
 
-echo "[aisix-entrypoint] AISIX running (PID $AISIX_PID)"
-wait $AISIX_PID
+# Start webhook receiver (for Infisical secret change notifications)
+echo "[aisix-entrypoint] starting webhook receiver..."
+python3 /scripts/webhook-receiver.py &
+WEBHOOK_PID=$!
+
+echo "[aisix-entrypoint] AISIX running (PID $AISIX_PID), webhook (PID $WEBHOOK_PID)"
+wait $AISIX_PID $WEBHOOK_PID
