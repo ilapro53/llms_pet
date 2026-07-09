@@ -153,24 +153,24 @@ docker compose down
 docker compose -f docker-compose.infisical.yml down
 
 # Скопировать данные
-$backup = "backup-$(Get-Date -Format 'yyyy-MM-dd')"
-New-Item -ItemType Directory -Path $backup
-Copy-Item "secrets" -Destination "$backup/secrets" -Recurse
-Copy-Item "data/infisical-db/pg" -Destination "$backup/pg" -Recurse
-Copy-Item "data/etcd/data" -Destination "$backup/etcd" -Recurse
+backup="backup-$(date +%F)"
+mkdir -p "$backup"
+cp -r secrets "$backup/secrets"
+cp -r data/infisical-db/pg "$backup/pg"
+cp -r data/etcd/data "$backup/etcd"
 ```
 
 ### Полное восстановление
 
 ```bash
 # Остановить всё
-docker compose down -v 2>$null
-docker compose -f docker-compose.infisical.yml down -v 2>$null
+docker compose down -v 2>/dev/null
+docker compose -f docker-compose.infisical.yml down -v 2>/dev/null
 
 # Восстановить секреты и данные
-Copy-Item "$backup/secrets" -Destination "." -Recurse
-Copy-Item "$backup/pg" -Destination "data/infisical-db/pg" -Recurse
-Copy-Item "$backup/etcd" -Destination "data/etcd/data" -Recurse
+cp -r "$backup/secrets" .
+cp -r "$backup/pg" data/infisical-db/pg
+cp -r "$backup/etcd" data/etcd/data
 
 # Перезапустить всё
 docker compose -f docker-compose.infisical.yml up -d
