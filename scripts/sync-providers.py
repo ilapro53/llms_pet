@@ -141,6 +141,32 @@ def main():
         for model_name in models:
             ensure_model(model_name, adapter, model_name, pk_id)
 
+    # Create API key if AIPROVIDER_API_KEY_HASH is set
+    key_hash = os.environ.get("AIPROVIDER_API_KEY_HASH", "")
+    if key_hash:
+        all_models = set()
+        for config in providers.values():
+            for m in config.get("models", "").split(","):
+                m = m.strip()
+                if m:
+                    all_models.add(m)
+        if all_models:
+            payload = {
+                "key_hash": key_hash,
+                "allowed_models": sorted(all_models),
+            }
+            # Check if key with this hash already exists
+            existing_keys = _aisix("GET", "/admin/v1/apikeys") or []
+            match = [k for k in existing_keys if k["value"]["key_hash"] == key_hash]
+            if match:
+                kid = match[0]["id"]
+                _aisix("PUT", f"/admin/v1/apikeys/{kid}", payload)
+                print(f"  Updated API key: {kid} ({len(all_models)} models)")
+            else:
+                result = _aisix("POST", "/admin/v1/apikeys", payload)
+                kid = result["id"] if result else None
+                print(f"  Created API key: {kid} ({len(all_models)} models)")
+
 
 if __name__ == "__main__":
     main()
