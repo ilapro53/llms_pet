@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Webhook receiver + poller for Infisical secret changes.
 
-Listens on WEBHOOK_PORT (default 8082) for POST /webhook/update.
-Also polls Infisical every POLL_INTERVAL seconds (default 60).
-Runs sync-providers.py on each trigger.
+Listens on WEBHOOK_PORT for POST /webhook/update (triggered manually or via
+Infisical test button). Also polls Infisical every POLL_INTERVAL seconds.
 """
 
 import os
 import sys
+import json
 import time
 import hashlib
 import subprocess
@@ -17,15 +17,13 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 SYNC_SCRIPT = "/scripts/sync-providers.py"
 PORT = int(os.environ.get("WEBHOOK_PORT", "8082"))
 TOKEN = os.environ.get("WEBHOOK_TOKEN", "")
+POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", "90"))
 
-
-POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", "60"))
-
-_last_state = ""
+_last_hash = ""
 
 
 def poll_loop():
-    global _last_state
+    global _last_hash
     from urllib.request import Request, urlopen
     cid = os.environ.get("INFISICAL_CLIENT_ID", "")
     csec = os.environ.get("INFISICAL_CLIENT_SECRET", "")
@@ -41,23 +39,20 @@ def poll_loop():
             hdr = {"Authorization": "Bearer " + token}
             r2 = Request(f"{api}/v4/secrets?environment=dev&projectId={ws}", headers=hdr)
             data = json.loads(urlopen(r2, timeout=10).read())
-            state = hashlib.md5(json.dumps(data, sort_keys=True).encode()).hexdigest()
-            if _last_state and state != _last_state:
-                print("[webhook] poll: secrets changed")
+            h = hashlib.md5(json.dumps(data, sort_keys=True).encode()).hexdigest()
+            if _last_hash and h != _last_hash:
+                print("[webhook] poll: secrets changed", flush=True)
                 run_sync("poll")
-            _last_state = state
+            _last_hash = h
         except Exception:
             pass
         time.sleep(POLL_INTERVAL)
 
 
-def run_sync(trigger="trigger"):
-    print(f"[webhook] running sync ({trigger})...", flush=True)
+def run_sync(trigger):
+    print(f"[webhook] running sync ({trigger})", flush=True)
     try:
-        result = subprocess.run(
-            [sys.executable, SYNC_SCRIPT],
-            capture_output=True, text=True, timeout=120
-        )
+        result = subprocess.run([sys.executable, SYNC_SCRIPT], capture_output=True, text=True, timeout=120)
         for line in result.stdout.splitlines():
             print(f"[sync] {line}")
         if result.returncode != 0:
@@ -71,14 +66,9 @@ class Handler(BaseHTTPRequestHandler):
         if TOKEN:
             auth = self.headers.get("Authorization", "")
             if not auth.startswith("Bearer " + TOKEN):
-                self.send_response(401)
-                self.end_headers()
-                return
-
-        self.send_response(200)
-        self.end_headers()
+                self.send_response(401); self.end_headers(); return
+        self.send_response(200); self.end_headers()
         self.wfile.write(b"ok")
-
         content_len = int(self.headers.get("Content-Length", 0))
         body = self.rfile.read(content_len) if content_len else b""
         run_sync(f"webhook: {body[:100]}")
@@ -88,15 +78,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    poller = threading.Thread(target=poll_loop, daemon=True)
-    poller.start()
-    print(f"[webhook] poller started ({POLL_INTERVAL}s)")
-    server = HTTPServer(("0.0.0.0", PORT), Handler)
-    print(f"[webhook] listening on :{PORT}")
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
+    t = threading.Thread(target=poll_loop, daemon=True)
+    t.start()
+    print(f"[webhook] listening on :{PORT}, poll every {POLL_INTERVAL}s", flush=True)
+    HTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
 
 
 if __name__ == "__main__":
