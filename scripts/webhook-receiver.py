@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Webhook receiver for Infisical secret change notifications.
+"""Webhook receiver + poller for Infisical secret changes.
 
 Listens on WEBHOOK_PORT (default 8082) for POST /webhook/update.
+Also polls Infisical every POLL_INTERVAL seconds (default 60).
 Runs sync-providers.py on each trigger.
 """
 
 import os
 import sys
+import time
+import hashlib
 import subprocess
+import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 
 SYNC_SCRIPT = "/scripts/sync-providers.py"
@@ -15,8 +19,40 @@ PORT = int(os.environ.get("WEBHOOK_PORT", "8082"))
 TOKEN = os.environ.get("WEBHOOK_TOKEN", "")
 
 
+POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", "60"))
+
+_last_state = ""
+
+
+def poll_loop():
+    global _last_state
+    from urllib.request import Request, urlopen
+    cid = os.environ.get("INFISICAL_CLIENT_ID", "")
+    csec = os.environ.get("INFISICAL_CLIENT_SECRET", "")
+    ws = os.environ.get("INFISICAL_PROJECT_ID", "")
+    api = os.environ.get("INFISICAL_API_URL", "http://infisical-backend:8080/api")
+    if not all([cid, csec, ws]):
+        return
+    while True:
+        try:
+            body = json.dumps({"clientId": cid, "clientSecret": csec}).encode()
+            r = Request(api + "/v1/auth/universal-auth/login", data=body, headers={"Content-Type":"application/json"})
+            token = json.loads(urlopen(r, timeout=10).read())["accessToken"]
+            hdr = {"Authorization": "Bearer " + token}
+            r2 = Request(f"{api}/v4/secrets?environment=dev&projectId={ws}", headers=hdr)
+            data = json.loads(urlopen(r2, timeout=10).read())
+            state = hashlib.md5(json.dumps(data, sort_keys=True).encode()).hexdigest()
+            if _last_state and state != _last_state:
+                print("[webhook] poll: secrets changed")
+                run_sync("poll")
+            _last_state = state
+        except Exception:
+            pass
+        time.sleep(POLL_INTERVAL)
+
+
 def run_sync(trigger="trigger"):
-    print(f"[webhook] running sync ({trigger})...")
+    print(f"[webhook] running sync ({trigger})...", flush=True)
     try:
         result = subprocess.run(
             [sys.executable, SYNC_SCRIPT],
@@ -52,6 +88,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    poller = threading.Thread(target=poll_loop, daemon=True)
+    poller.start()
+    print(f"[webhook] poller started ({POLL_INTERVAL}s)")
     server = HTTPServer(("0.0.0.0", PORT), Handler)
     print(f"[webhook] listening on :{PORT}")
     try:
