@@ -12,11 +12,7 @@
 
 ```bash
 python3 scripts/setup-infisical.py --create
-# или интерактивно:
-python3 scripts/setup-infisical.py
 ```
-
-Будут созданы `secrets/infisical.env` и настроен `ENCRYPTION_KEY`.
 
 ### 2. Запустить Infisical
 
@@ -29,14 +25,24 @@ docker compose -f docker-compose.infisical.yml up -d
 
 **Создать проект:** `Home > Secrets Management > Projects > Add New Project`
 
-Добавить секреты (окружение Development):
+**Создать папки в проекте** → **Secrets**:
+- `/aisix_ai_providers` — для AIPROVIDER конфигов провайдеров
+- `/aisix_keys` — для API ключей доступа к AISIX
+
+**Добавить секреты в `/aisix_ai_providers`** (окружение Development):
 
 | Key | Value |
 |-----|-------|
 | `AIPROVIDER__OPENCODE_GO_API_BASE` | `https://opencode.ai/zen/go/v1/` |
 | `AIPROVIDER__OPENCODE_GO_API_KEY` | `sk-...` |
 | `AIPROVIDER__OPENCODE_GO_ADAPTER` | `openai` |
-| `AIPROVIDER__OPENCODE_GO_MODELS` | `deepseek-v4-flash,minimax-m3,qwen3.7-max` |
+| `AIPROVIDER__OPENCODE_GO_MODELS` | `deepseek-v4-flash,minimax-m3` |
+
+**Добавить ключи в `/aisix_keys`**:
+
+| Key | Value |
+|-----|-------|
+| `test-key` | `test-key` |
 
 ### 4. Создать Machine Identity
 
@@ -49,25 +55,26 @@ docker compose -f docker-compose.infisical.yml up -d
 
 Скопировать **Project ID**: `... > Administration > Settings > General > Copy Project ID`.
 
-Заполнить `secrets/aisix.env` (по образу `secrets/aisix.env.example`):
+Заполнить `secrets/aisix.env` (по образу `secrets/aisix.env.example`).
 
-```ini
-INFISICAL_CLIENT_ID=<client-id>
-INFISICAL_CLIENT_SECRET=<client-secret>
-INFISICAL_PROJECT_ID=<project-id>
-INFISICAL_API_URL=http://infisical-backend:8080/api
-INFISICAL_ENV=dev
-```
+### 5. Настроить вебхуки
 
-### 5. Запустить кластер
+`... > Administration > Settings > Webhooks` → **Add Webhook** (дважды):
+
+| URL | Secret Path | Среда |
+|-----|-------------|-------|
+| `http://aisix.local:8082/webhook/update` | `/aisix_ai_providers` | dev |
+| `http://aisix.local:8082/webhook/update` | `/aisix_keys` | dev |
+
+### 6. Запустить кластер
 
 ```bash
 docker compose up -d
 ```
 
-При старте AISIX сам выполнит `sync-providers.py` — подтянет `AIPROVIDER__*` секреты из Infisical и создаст провайдеров.
+При старте AISIX сам выполнит синхронизацию. При изменении секретов в Infisical — вебхуки дёрнут синхронизацию мгновенно.
 
-### 6. Проверить
+### 7. Проверить
 
 ```bash
 curl http://localhost:4000/v1/chat/completions \
@@ -82,7 +89,7 @@ curl http://localhost:4000/v1/chat/completions \
 |--------|----------|-------|
 | **AISIX** | AI Gateway (Rust), etcd-backed | `:3001` admin, `:4000` LB |
 | **Bifrost** | AI Gateway (Go), Web UI | `:8080` |
-| **nginx** | Балансировщик AISIX (primary/backup) | `:4000` |
+| **nginx** | Балансировщик AISIX | `:4000` |
 | **etcd** | Хранилище конфигов AISIX | `:2379` |
 | **Infisical** | Self-hosted secrets manager | `:8081` |
 
@@ -94,47 +101,44 @@ curl http://localhost:4000/v1/chat/completions \
               └→ aisix-2 (backup)
 ```
 
-При старте entrypoint запускает `sync-providers.py`, который:
-1. Получает токен Machine Identity из `secrets/aisix.env`
-2. Запрашивает `AIPROVIDER__*` секреты у Infisical
-3. Создаёт/обновляет провайдеров и модели через AISIX Admin API
+Синхронизация:
+- **При старте:** entrypoint → `infisical run` → `sync-providers.py` → AISIX Admin API
+- **При изменении:** Infisical webhook → `webhook-receiver.py` (:8082) → `sync-providers.py`
+- **Оба пути** обрабатывают `/aisix_ai_providers` (провайдеры) и `/aisix_keys` (API ключи)
 
 ### Infisical
 
 Self-hosted secrets management (`:8081`). PostgreSQL с AES-256 на уровне приложения.
-Данные PG хранятся в `./data/infisical-db/pg/` (bind mount).
+Данные PG в `./data/infisical-db/pg/` (bind mount).
 
 ## Структура
 
 ```
 llms_pet/
-├── ZEN.md
-├── README.md
-├── docker-compose.yml
-├── docker-compose.infisical.yml
-├── configs/            # конфиги (в git)
+├── ZEN.md / README.md
+├── docker-compose.yml / docker-compose.infisical.yml
+├── configs/               # в git
 │   ├── aisix.yaml
 │   ├── infisical.conf.env
 │   └── nginx-lb.conf
-├── secrets/            # секреты (gitignored)
-│   ├── aisix.env
-│   ├── aisix.env.example
-│   ├── infisical.env
-│   └── infisical.env.example
+├── secrets/               # gitignored
+│   ├── aisix.env / infisical.env
+│   └── *.example
 ├── scripts/
-│   ├── sync-providers.py
-│   └── setup-infisical.py
+│   ├── sync-providers.py          # синхронизация Infisical → AISIX
+│   ├── webhook-receiver.py        # вебхук-сервер (:8082)
+│   └── setup-infisical.py         # генерация ключей Infisical
 ├── services/
-│   └── aisix/          # кастомный образ AISIX с Python + Infisical CLI
-├── data/               # bind mount volumes (gitignored)
+│   └── aisix/                     # кастомный образ (Python + Infisical CLI)
+├── data/                          # bind mount volumes (gitignored)
 │   ├── etcd/data/
 │   ├── infisical-db/pg/
 │   └── bifrost/
-├── obsidian/           # база знаний
+├── obsidian/                      # база знаний
 │   ├── vault-user/
-│   └── vault-internal/
-├── project-skills/     # opencode skills
-└── .gitignore
+│   ├── vault-internal/
+│   └── vault-ai/                  # автонаполняемая для ИИ
+└── project-skills/
 ```
 
 ## Бекап и восстановление
@@ -143,57 +147,18 @@ llms_pet/
 
 | Данные | Где | Критичность |
 |--------|-----|-------------|
-| `secrets/infisical.env` | файл (gitignored) | ⚠️ без `ENCRYPTION_KEY` БД не расшифровать |
-| `secrets/aisix.env` | файл (gitignored) | 🔄 легко восстановить через UI |
-| `data/infisical-db/pg/` | bind mount | 💾 все AIPROVIDER секреты |
+| `secrets/infisical.env` | файл | ⚠️ без `ENCRYPTION_KEY` БД не расшифровать |
+| `data/infisical-db/pg/` | bind mount | 💾 все секреты |
+| `secrets/aisix.env` | файл | 🔄 легко восстановить через UI |
 | `data/etcd/data/` | bind mount | 🔄 восстанавливается `sync-providers.py` |
-| `data/bifrost/` | bind mount | 🔄 настройки Bifrost |
-
-### Полный бэкап
 
 ```bash
-# Остановить всё
-docker compose down
-docker compose -f docker-compose.infisical.yml down
-
-# Скопировать данные
+# Бекап
+docker compose down && docker compose -f docker-compose.infisical.yml down
 backup="backup-$(date +%F)"
-mkdir -p "$backup"
-cp -r secrets "$backup/secrets"
-cp -r data/infisical-db/pg "$backup/pg"
-cp -r data/etcd/data "$backup/etcd"
-```
+mkdir -p "$backup" && cp -r secrets "$backup/secrets" && cp -r data/infisical-db/pg "$backup/pg"
 
-### Полное восстановление
-
-```bash
-# Остановить всё
-docker compose down -v 2>/dev/null
-docker compose -f docker-compose.infisical.yml down -v 2>/dev/null
-
-# Восстановить секреты и данные
-cp -r "$backup/secrets" .
-cp -r "$backup/pg" data/infisical-db/pg
-cp -r "$backup/etcd" data/etcd/data
-
-# Перезапустить всё
-docker compose -f docker-compose.infisical.yml up -d
-docker compose up -d
-```
-
-### Восстановление после полной потери (нет бэкапа)
-
-```bash
-# 1. Заново сгенерировать ключи Infisical
-python3 scripts/setup-infisical.py --create
-
-# 2. Поднять Infisical
-docker compose -f docker-compose.infisical.yml up -d
-
-# 3. Открыть http://localhost:8081, зарегистрировать админа,
-#    создать проект AI Keys, добавить AIPROVIDER__* секреты,
-#    создать Machine Identity, заполнить secrets/aisix.env
-
-# 4. Поднять кластер
-docker compose up -d
+# Восстановление
+cp -r "$backup/secrets" . && cp -r "$backup/pg" data/infisical-db/pg
+docker compose -f docker-compose.infisical.yml up -d && docker compose up -d
 ```
