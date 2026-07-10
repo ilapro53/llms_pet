@@ -65,26 +65,6 @@ def create_project(token, name):
     return None
 
 
-def add_secret(token, project_id, folder, key, value):
-    time.sleep(0.5)
-    # Try POST; if fails (secret already exists), try PATCH
-    payload = {
-        "workspaceId": project_id,
-        "environment": "dev",
-        "type": "shared",
-        "secretKey": key,
-        "secretValue": value,
-        "secretPath": folder,
-    }
-    r = _req("POST", f"/v3/secrets?workspaceId={project_id}&environment=dev&type=shared&secretPath={folder}",
-             payload, token)
-    if not r:
-        r = _req("PATCH", f"/v3/secrets/{key}?workspaceId={project_id}&environment=dev&type=shared&secretPath={folder}",
-                 payload, token)
-    if r:
-        print(f"    {key} = {value[:20]}...")
-
-
 def create_webhook(token, project_id, env_id, url, path):
     r = _req("POST", f"/v1/webhooks?projectId={project_id}", {
         "url": url,
@@ -143,8 +123,6 @@ def main():
                         help="Infisical service token or instance admin token")
     parser.add_argument("--project", default="AI Keys")
     parser.add_argument("--webhook-url", default="http://aisix.local:8082/webhook/update")
-    parser.add_argument("--test-key", default="test-key",
-                        help="Plaintext key placed in /aisix_keys")
     args = parser.parse_args()
 
     if not args.token:
@@ -166,19 +144,7 @@ def main():
         sys.exit(1)
     time.sleep(2)
 
-    # Secrets in /aisix_ai_providers
-    print("\n  Adding AIPROVIDER secrets to /aisix_ai_providers...")
-    for k, v in [
-        ("AIPROVIDER__OPENCODE_GO_API_BASE", "https://opencode.ai/zen/go/v1/"),
-        ("AIPROVIDER__OPENCODE_GO_API_KEY", "sk-..."),
-        ("AIPROVIDER__OPENCODE_GO_ADAPTER", "openai"),
-        ("AIPROVIDER__OPENCODE_GO_MODELS", "deepseek-v4-flash,minimax-m3"),
-    ]:
-        add_secret(token, project_id, "/aisix_ai_providers", k, v)
-
-    # API key in /aisix_keys
-    print("\n  Adding API key to /aisix_keys...")
-    add_secret(token, project_id, "/aisix_keys", "test-key", args.test_key)
+    print("\n  Folders created (fill secrets via UI or your own script)")
 
     # Machine Identity
     print("\n  Creating Machine Identity...")
