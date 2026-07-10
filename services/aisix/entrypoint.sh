@@ -19,12 +19,10 @@ for i in $(seq 1 30); do
     sleep 1
 done
 
-# Retry Infisical sync 3 times.
+# Retry Infisical sync 3 times. On success, providers are created/updated.
+# On failure, AISIX starts with existing config (or empty on first run).
 for attempt in 1 2 3; do
-    # Try service token first, then Machine Identity
-    TOKEN="${INFISICAL_SERVICE_TOKEN:-}"
-    if [ -z "$TOKEN" ]; then
-        TOKEN=$(python3 << 'PYEOF' 2>/dev/null || echo ""
+    TOKEN=$(python3 << 'PYEOF' 2>/dev/null || echo ""
 import json, urllib.request, os
 try:
     body = json.dumps({
@@ -39,7 +37,6 @@ except Exception:
     pass
 PYEOF
 )
-    fi
     if [ -n "$TOKEN" ]; then
         echo "[aisix-entrypoint] authenticated, running sync..."
         infisical run \

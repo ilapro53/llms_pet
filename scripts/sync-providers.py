@@ -111,9 +111,6 @@ def _infisical_fetch(token, path):
 
 
 def _infisical_token():
-    svc = os.environ.get("INFISICAL_SERVICE_TOKEN", "")
-    if svc:
-        return svc  # service token is used directly as Bearer
     cid = os.environ.get("INFISICAL_CLIENT_ID", "")
     csec = os.environ.get("INFISICAL_CLIENT_SECRET", "")
     if not all([cid, csec]):

@@ -33,20 +33,16 @@ TOKENS_PER_CLUSTER_DEFAULT = 4000
 
 def _infisical_secret(key):
     """Read a single secret value from Infisical's root path."""
-    svc = os.environ.get("INFISICAL_SERVICE_TOKEN", "")
     cid = os.environ.get("INFISICAL_CLIENT_ID", "")
     csec = os.environ.get("INFISICAL_CLIENT_SECRET", "")
     ws = os.environ.get("INFISICAL_PROJECT_ID", "")
     api = os.environ.get("INFISICAL_API_URL", "http://infisical-backend:8080/api")
-    if svc:
-        token = svc
-    elif all([cid, csec, ws]):
+    if not all([cid, csec, ws]):
+        return None
+    try:
         body = json.dumps({"clientId": cid, "clientSecret": csec}).encode()
         r = urllib.request.Request(api + "/v1/auth/universal-auth/login", data=body, headers={"Content-Type": "application/json"})
         token = json.loads(urllib.request.urlopen(r, timeout=10).read())["accessToken"]
-    else:
-        return None
-    try:
         hdr = {"Authorization": "Bearer " + token}
         url = f"{api}/v4/secrets?environment=dev&projectId={ws}&secretPath=/"
         r2 = urllib.request.Request(url, headers=hdr)
