@@ -2,41 +2,55 @@
 
 ## Infisical Webhook Limitations
 
-Infisical webhooks **only fire for changes in the configured `secretPath`**:
+Infisical webhooks **only fire for changes in the configured `secretPath`**.  
+Sync-providers.py reads from `/aisix_ai_providers` (not root `/`), so we need:
 
-| secretPath | Fire on root changes | Fire on /aisix_keys changes |
-|-----------|---------------------|---------------------------|
-| `/` | ✅ | ❌ |
-| `/aisix_keys` | ❌ | ✅ |
+| secretPath | Fire on changes |
+|-----------|----------------|
+| `/aisix_ai_providers` | ✅ AIPROVIDER configs |
+| `/aisix_keys` | ✅ API keys |
 
-Since sync-providers.py reads **both** folders on each run, we need **two webhooks** pointing to the same URL:
+## Current Setup
+
+Two webhooks pointing to the same URL:
 
 ```
 http://aisix.local:8082/webhook/update
-  ├── secretPath: /           (AIPROVIDER secrets)
-  └── secretPath: /aisix_keys  (API keys)
+  ├── secretPath: /aisix_ai_providers  (AIPROVIDER → providers + models)
+  └── secretPath: /aisix_keys          (API keys in AISIX)
 ```
+
+## Adaptive Desync
+
+To avoid thundering-herd when multiple clusters receive the same webhook,
+webhook-receiver.py applies a random delay:
+
+```python
+delay = random(0, max(5, api_keys / TOKENS_PER_CLUSTER * 2))
+```
+
+`TOKENS_PER_CLUSTER` is configured via Infisical secret (root `/`, default 4000).
 
 ## Architecture
 
 ```
 Infisical (secret change)
     │
-    ├── webhook: / → POST /webhook/update
-    │                  └── sync-providers.py
-    │                       ├── root (AIPROVIDER → providers + models)
-    │                       └── /aisix_keys (→ API keys in AISIX)
+    ├── webhook: /aisix_ai_providers → POST /webhook/update
+    │                                    └── delay → sync-providers.py
     │
-    └── webhook: /aisix_keys → POST /webhook/update
-                               └── sync-providers.py (same as above)
+    └── webhook: /aisix_keys → POST /webhook/update (same)
+                                         └── delay → sync-providers.py
 ```
 
 ## Verification
 
-- Test button in Infisical Webhook UI sends `{"event":"test"...}` — receiver responds "ok"
-- Real change in root sends `{"event":"secrets.modified"...}` — fires webhook
-- Real change in `/aisix_keys` does NOT fire webhook (without a dedicated webhook for that path)
+- Test button in Infisical Webhook UI — receiver responds "ok"
+- Real change sends `{"event":"secrets.modified"...}` — fires sync correctly
+- Infisical groups batch changes (4 keys = 1 webhook)
 
 ## Webhook Receiver
 
-Listens on `:8082`, started by AISIX entrypoint. Runs `sync-providers.py` synchronously on each POST.
+- Listens on `:8082`, started by AISIX entrypoint after server is ready
+- Runs sync-providers.py synchronously on each POST
+- Returns 200 immediately, then processes sync with delay

@@ -33,7 +33,6 @@ docker compose -f docker-compose.infisical.yml down -v
 
 # Rebuild custom images
 docker compose build aisix aisix-2
-docker compose build etcd  # only if using etcd-secure
 ```
 
 ## История: env-файлы

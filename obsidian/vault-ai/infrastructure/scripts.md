@@ -13,19 +13,39 @@ python3 scripts/setup-infisical.py -c -e <key> -a <secret>
 Flags: `-e` ENCRYPTION_KEY, `-a` AUTH_SECRET, `-u` PG_USER, `-p` PG_PASSWORD
 
 ## `scripts/sync-providers.py`
-Sync AIPROVIDER_* from env vars to AISIX via Admin API.
+Sync AIPROVIDER configs and API keys from Infisical to AISIX.
+
+Two modes:
+1. **Via Infisical CLI** (`infisical run`): injects AIPROVIDER_* env vars → sync-providers reads them
+2. **Via Infisical API** (standalone): fetches from `/aisix_ai_providers` and `/aisix_keys` folders
+
+On each run:
+- Reads AIPROVIDER provider configs → creates/updates in AISIX
+- Reads API keys from `/aisix_keys` → hashes → creates/updates/deletes in AISIX
+- Uses Infisical v4 API (`projectId`, not `workspaceId`)
+
 ```bash
 # Via Infisical CLI
 infisical run -- python3 scripts/sync-providers.py
 
-# Direct env vars
-export AIPROVIDER__OPENCODE_GO_API_BASE=...
+# Standalone (uses INFISICAL_CLIENT_ID from env)
 python3 scripts/sync-providers.py
 ```
-Creates/updates: provider keys + models in AISIX. Reads `AIPROVIDER__<NAME>_<FIELD>` pattern.
 
-## startup (entrypoint)
-`services/aisix/entrypoint.sh` — runs sync-providers on every AISIX start.
-- If INFISICAL_CLIENT_ID set → auth via Machine Identity → `infisical run`
-- Else → `python3 sync-providers.py` (reads process env)
-- Non-fatal on failure (AISIX starts regardless)
+## `scripts/webhook-receiver.py`
+HTTP server listening on `:8082`. Receives Infisical webhooks and runs sync-providers.py.
+
+Adaptive desync: calculates random delay based on number of AISIX API keys and `TOKENS_PER_CLUSTER` (default 4000):
+
+```
+delay = random(0, max(5, api_keys / TOKENS_PER_CLUSTER * 2))
+```
+
+Started by AISIX entrypoint after AISIX server is ready.
+
+## entrypoint (`services/aisix/entrypoint.sh`)
+1. Start AISIX in background
+2. Wait for healthcheck (`:3001`)
+3. Authenticate to Infisical → `infisical run -- sync-providers.py` (3 retries × 10s)
+4. Start webhook-receiver.py in background
+5. Wait for AISIX + webhook PIDs

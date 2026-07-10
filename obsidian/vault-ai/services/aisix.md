@@ -8,17 +8,19 @@ AI Gateway (Rust) by API7 (creators of Apache APISIX). etcd-backed configuration
 
 ## Custom Image
 `services/aisix/Dockerfile` — extends `api7/aisix:latest` with:
-- Python 3 (for sync-providers.py)
+- Python 3 (for sync-providers.py, webhook-receiver.py)
 - Infisical CLI (for `infisical run`)
 
 ## Entrypoint (`services/aisix/entrypoint.sh`)
-1. If INFISICAL_CLIENT_ID set → get access token → `infisical run -- sync-providers.py`
-2. Fallback to `python3 sync-providers.py` from env vars
-3. Start `/usr/local/bin/aisix --config /etc/aisix/config.yaml`
+1. Start AISIX server in background
+2. Wait for AISIX admin API to be healthy (poll up to 30s)
+3. Authenticate to Infisical → `infisical run -- sync-providers.py` (3 retries, 10s apart)
+4. Start **webhook-receiver.py** in background (`:8082`)
+5. Wait for AISIX + webhook PIDs
 
 ## Config
 - `configs/aisix.yaml` — admin key, proxy settings, etcd endpoints
-- Env overrides: `AISIX_<UPPER>__<UPPER>` overlays on YAML
+- `secrets/aisix.env` — Infisical Machine Identity credentials (gitignored)
 
 ## Key Admin API Endpoints
 | Method | Path | Purpose |
