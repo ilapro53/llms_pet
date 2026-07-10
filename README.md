@@ -160,3 +160,21 @@ mkdir -p "$backup" && cp -r secrets "$backup/secrets" && cp -r data/infisical-db
 cp -r "$backup/secrets" . && cp -r "$backup/pg" data/infisical-db/pg
 docker compose -f docker-compose.infisical.yml up -d && docker compose up -d
 ```
+
+## Текущее состояние
+
+### Что работает
+- AISIX (2 инстанса + nginx LB primary/backup) — `:4000`
+- etcd (bind mount) — конфиги AISIX
+- Infisical (PG + Redis) — Web UI `:8081`
+- Синхронизация при старте: entrypoint → `infisical run` → `sync-providers.py`
+- Синхронизация при изменении: Infisical webhook → `webhook-receiver.py` (:8082) → `sync-providers.py`
+- Адаптивный рассинхрон: `delay = f(api_keys / TOKENS_PER_CLUSTER)`
+- Obsidian vaults (user, internal, ai) — база знаний
+
+### TODO / идеи
+Подробнее в [`TODO.md`](TODO.md):
+- `TOKENS_PER_CLUSTER` — авторасчёт через аналитику
+- Кэширование Infisical ответов в Redis
+- AISIX admin key вынести в Infisical
+- Каскадные вебхуки (1 запись в etcd → N инстансов через watch)
