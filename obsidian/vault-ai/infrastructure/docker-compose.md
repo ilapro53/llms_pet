@@ -3,7 +3,6 @@
 ## Main stack (`docker-compose.yml`)
 ```yaml
 services:
-  bifrost:   maximhq/bifrost:latest  — :8080
   aisix:     build ./services/aisix — :3000, :3001
   etcd:      quay.io/coreos/etcd:v3.5.15 — :2379
   aisix-2:   build ./services/aisix — :3002

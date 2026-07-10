@@ -11,7 +11,3 @@
 - Dynamic DNS resolution via Docker DNS (`resolver 127.0.0.11`)
 - Response header `X-Upstream` shows which upstream served
 
-## Bifrost (alternative)
-- Standalone AI gateway on `:8080`, conflicts with AISIX on features
-- Useful for comparison/testing different gateway approaches
-- Has Web UI for configuration

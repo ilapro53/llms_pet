@@ -1,14 +1,4 @@
 services:
-  # ── Bifrost (maximhq) ──────────────────────────────
-  bifrost:
-    image: maximhq/bifrost:latest
-    container_name: bifrost
-    ports:
-      - "8080:8080"
-    volumes:
-      - ./data/bifrost:/app/data
-    restart: unless-stopped
-
   # ── AISIX (api7) — Rust AI gateway, needs etcd ─────
   aisix:
     build: ./services/aisix

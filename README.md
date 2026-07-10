@@ -88,8 +88,7 @@ curl http://localhost:4000/v1/chat/completions \
 | Сервис | Описание | Порты |
 |--------|----------|-------|
 | **AISIX** | AI Gateway (Rust), etcd-backed | `:3001` admin, `:4000` LB |
-| **Bifrost** | AI Gateway (Go), Web UI | `:8080` |
-| **nginx** | Балансировщик AISIX | `:4000` |
+| **nginx** | Балансировщик AISIX (primary/backup) | `:4000` |
 | **etcd** | Хранилище конфигов AISIX | `:2379` |
 | **Infisical** | Self-hosted secrets manager | `:8081` |
 
@@ -132,8 +131,7 @@ llms_pet/
 │   └── aisix/                     # кастомный образ (Python + Infisical CLI)
 ├── data/                          # bind mount volumes (gitignored)
 │   ├── etcd/data/
-│   ├── infisical-db/pg/
-│   └── bifrost/
+│   └── infisical-db/pg/
 ├── obsidian/                      # база знаний
 │   ├── vault-user/
 │   ├── vault-internal/
