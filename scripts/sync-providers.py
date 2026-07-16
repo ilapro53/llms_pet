@@ -126,6 +126,15 @@ def _sync_aisix_providers(token):
     try:
         secs = _infisical_fetch(token, "/aisix_ai_providers")
         if not secs:
+            # Remove all provider keys and models
+            existing_pks = list_provider_keys()
+            for pk in existing_pks:
+                _aisix("DELETE", f"/admin/v1/provider_keys/{pk['id']}")
+                print(f"  Deleted provider: {pk['value']['display_name']}")
+            existing_models = list_models()
+            for m in existing_models:
+                _aisix("DELETE", f"/admin/v1/models/{m['id']}")
+                print(f"  Deleted model: {m['value']['display_name']}")
             return
         providers = defaultdict(dict)
         aip_pattern = re.compile(r"^AIPROVIDER__(.+)_(API_BASE|API_KEY|ADAPTER|MODELS)$", re.IGNORECASE)
@@ -133,6 +142,10 @@ def _sync_aisix_providers(token):
             m = aip_pattern.match(s["secretKey"])
             if m:
                 providers[m.group(1).lower()][m.group(2).lower()] = s["secretValue"]
+        
+        # Track which providers and models exist in Infisical
+        infisical_providers = set()
+        infisical_models = set()
         for name, config in providers.items():
             api_base = config.get("api_base")
             api_key = config.get("api_key")
@@ -140,12 +153,29 @@ def _sync_aisix_providers(token):
             models_raw = config.get("models", "")
             if not api_base or not api_key:
                 continue
+            infisical_providers.add(name)
             pk = create_provider_key(name, api_base, adapter, api_key)
             if not pk:
                 continue
             for model_name in [m.strip() for m in models_raw.split(",") if m.strip()]:
+                infisical_models.add(model_name)
                 ensure_model(model_name, adapter, model_name, pk)
             print(f"  Synced AIPROVIDER: {name}")
+        
+        # Cleanup old providers not in Infisical
+        existing_pks = list_provider_keys()
+        for pk in existing_pks:
+            if pk["value"]["display_name"] not in infisical_providers:
+                _aisix("DELETE", f"/admin/v1/provider_keys/{pk['id']}")
+                print(f"  Deleted provider: {pk['value']['display_name']}")
+        
+        # Cleanup old models not in Infisical
+        existing_models = list_models()
+        for m in existing_models:
+            model_name = m["value"]["display_name"]
+            if model_name not in infisical_models:
+                _aisix("DELETE", f"/admin/v1/models/{m['id']}")
+                print(f"  Deleted model: {model_name}")
     except Exception:
         pass
 
@@ -155,6 +185,11 @@ def _sync_aisix_keys(token):
     try:
         secs = _infisical_fetch(token, "/aisix_keys")
         if not secs:
+            # Remove all API keys
+            existing = _aisix("GET", "/admin/v1/apikeys") or []
+            for k in existing:
+                _aisix("DELETE", f"/admin/v1/apikeys/{k['id']}")
+                print(f"  Deleted API key: {k['id']}")
             return
 
         # Collect models from /aisix_ai_providers (or root for backwards compat)
@@ -173,8 +208,10 @@ def _sync_aisix_keys(token):
                 pass
 
         existing = _aisix("GET", "/admin/v1/apikeys") or []
+        infisical_hashes = set()
         for s in secs:
             kh = hashlib.sha256(s["secretValue"].encode()).hexdigest()
+            infisical_hashes.add(kh)
             payload = {"key_hash": kh, "allowed_models": sorted(all_models)}
             match = [k for k in existing if k["value"]["key_hash"] == kh]
             if match:
@@ -182,6 +219,12 @@ def _sync_aisix_keys(token):
             else:
                 _aisix("POST", "/admin/v1/apikeys", payload)
             print(f"  Sync'd API key: {s['secretKey']} ({len(all_models)} models)")
+        
+        # Cleanup old keys not in Infisical
+        for k in existing:
+            if k["value"]["key_hash"] not in infisical_hashes:
+                _aisix("DELETE", f"/admin/v1/apikeys/{k['id']}")
+                print(f"  Deleted API key: {k['id']}")
     except Exception as e:
         print(f"  Sync aisix_keys failed: {e}")
 
