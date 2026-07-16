@@ -1,0 +1,16 @@
+[project]
+name = "llms-pet"
+version = "0.1.0"
+description = "LLM Gateway with AISIX and Infisical"
+requires-python = ">=3.9"
+dependencies = [
+    "py7zr>=1.0.0",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+backup-infisical = "scripts.backup_infisical:main"
+bootstrap-infisical = "scripts.bootstrap_infisical:main"
+setup-infisical = "scripts.setup_infisical:main"
+sync-providers = "scripts.sync_providers:main"
+webhook-receiver = "scripts.webhook_receiver:main"
