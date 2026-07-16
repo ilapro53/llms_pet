@@ -22,3 +22,12 @@
 Infisical использует Redis, но не кэширует ответы `/v4/secrets`. Каждый sync
 делает N запросов к PostgreSQL. Решение: кэшировать ответы Infisical в Redis
 (у нас есть infisical-redis) с коротким TTL (5-10с).
+
+### Каскадные вебхуки
+Текущая архитектура: Infisical → syncer → sync-providers.py → AISIX Admin API → etcd → AISIX watch.
+
+Возможные улучшения:
+- **Batch webhook processing:** группировать несколько вебхуков в один sync для снижения нагрузки на Infisical API
+- **Selective sync:** синхронизировать только изменённые ресурсы (по `secretKey`), а не все подряд
+- **Webhook retry с exponential backoff:** если sync не удался, повторять с увеличивающейся задержкой
+- **Health check webhook endpoint:** добавить `/health` для мониторинга syncer

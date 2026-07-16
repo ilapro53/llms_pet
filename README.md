@@ -68,7 +68,7 @@ python3 scripts/bootstrap-infisical.py \
 Присоединиться к проекту:
 `Organization > Secrets Management > All Projects > Join as Admin`
 
-### 4. Создать Machine Identity для AISIX
+### 5. Создать Machine Identity для AISIX
 
 В Infisical UI создайте Machine Identity для AISIX:
 
@@ -87,7 +87,7 @@ python3 scripts/bootstrap-infisical.py \
     docker compose up -d
     ```
 
-### 5. Добавить секреты в Infisical
+### 6. Добавить секреты в Infisical
 
 **В `/aisix_ai_providers`** (окружение Development):
 
@@ -104,15 +104,15 @@ python3 scripts/bootstrap-infisical.py \
 |-----|-------|
 | `test-key` | `test-key` |
 
-### 6. Запустить кластер
+### 7. Запустить кластер
 
 ```bash
 docker compose up -d
 ```
 
-При старте AISIX сам выполнит синхронизацию. При изменении секретов в Infisical — вебхуки дёрнут синхронизацию мгновенно.
+При старте AISIX подключается к etcd. При изменении секретов в Infisical — syncer получает вебхук и синхронизирует изменения через AISIX Admin API в etcd, откуда все AISIX инстансы подхватывают автоматически.
 
-### 7. Проверить
+### 8. Проверить
 
 ```bash
 curl http://localhost:4000/v1/chat/completions \
@@ -172,10 +172,18 @@ events:
               └→ aisix-2 (backup)
 ```
 
-Синхронизация:
-- **При старте:** entrypoint → `infisical run` → `sync-providers.py` → AISIX Admin API
-- **При изменении:** Infisical webhook → `syncer:8082` → `sync-providers.py` → AISIX Admin API → etcd → все AISIX инстансы
-- **Оба пути** обрабатывают `/aisix_ai_providers` (провайдеры) и `/aisix_keys` (API ключи)
+AISIX читает конфигурацию из etcd и автоматически подхватывает изменения через watch.
+
+### Syncer
+
+Отдельный контейнер для webhook receiver и синхронизации:
+```
+Infisical webhook → syncer:8082 → sync-providers.py → AISIX Admin API → etcd
+```
+
+- **При изменении:** Infisical webhook → `syncer` → `sync-providers.py` → AISIX Admin API → etcd
+- **Cleanup mode:** удаляет из AISIX ресурсы, которых нет в Infisical
+- Обрабатывает `/aisix_ai_providers` (провайдеры) и `/aisix_keys` (API ключи)
 
 ### Infisical
 
@@ -186,7 +194,8 @@ Self-hosted secrets management (`:8081`). PostgreSQL с AES-256 на уровн�
 
 ```
 llms_pet/
-├── ZEN.md / README.md
+├── ZEN.md / README.md / TODO.md
+├── pyproject.toml / requirements.txt
 ├── docker-compose.yml / docker-compose.infisical.yml
 ├── configs/               # в git
 │   ├── aisix.yaml
@@ -199,9 +208,10 @@ llms_pet/
 │   └── *.example
 ├── scripts/
 │   ├── bootstrap-infisical.py     # настройка проекта через Machine Identity
-│   ├── sync-providers.py          # синхронизация Infisical → AISIX
-│   ├── webhook-receiver.py        # вебхук-сервер (:8082)
-│   └── setup-infisical.py         # генерация ключей Infisical
+│   ├── sync-providers.py          # синхронизация Infisical → AISIX (с cleanup)
+│   ├── webhook-receiver.py        # вебхук-сервер (:8082), запускается в syncer
+│   ├── setup-infisical.py         # генерация ключей Infisical
+│   └── backup-infisical.py        # бэкап secrets/ и data/infisical-db/
 ├── services/
 │   ├── aisix/                     # кастомный образ (Python + Infisical CLI)
 │   └── syncer/                    # webhook receiver + sync (Python + Infisical CLI)
@@ -243,8 +253,10 @@ docker compose -f docker-compose.infisical.yml up -d && docker compose up -d
 - AISIX (2 инстанса + nginx LB primary/backup) — `:4000`
 - etcd (bind mount) — конфиги AISIX
 - Infisical (PG + Redis) — Web UI `:8081`
-- Синхронизация при старте: entrypoint → `infisical run` → `sync-providers.py`
-- Синхронизация при изменении: Infisical webhook → `syncer` (`:8082`) → `sync-providers.py` → AISIX Admin API
+- Syncer — отдельный контейнер для webhook receiver и синхронизации (`:8082`)
+- Синхронизация при изменении: Infisical webhook → `syncer` → `sync-providers.py` → AISIX Admin API → etcd
+- AISIX автоматически подхватывает изменения из etcd через watch
+- Cleanup mode: syncer удаляет из AISIX ресурсы, которых нет в Infisical
 - Адаптивный рассинхрон: `delay = f(api_keys / TOKENS_PER_CLUSTER)`
 - Obsidian vaults (user, internal, ai) — база знаний
 
@@ -253,4 +265,3 @@ docker compose -f docker-compose.infisical.yml up -d && docker compose up -d
 - `TOKENS_PER_CLUSTER` — авторасчёт через аналитику
 - Кэширование Infisical ответов в Redis
 - AISIX admin key вынести в Infisical
-- Каскадные вебхуки (1 запись в etcd → N инстансов через watch)
