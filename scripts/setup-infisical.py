@@ -31,8 +31,10 @@ def gen_token(n=16):
     return secrets.token_urlsafe(n)
 
 
-def ask(prompt, default, hidden=False):
-    if default:
+def ask(prompt, default, hidden=False, show_generate=False):
+    if show_generate:
+        prompt = f"{prompt} (generate): "
+    elif default:
         prompt = f"{prompt} [{default}]: "
     else:
         prompt = f"{prompt}: "
@@ -40,6 +42,8 @@ def ask(prompt, default, hidden=False):
         val = getpass(prompt)
     else:
         val = input(prompt)
+    if show_generate and not val.strip():
+        return default
     return val.strip() or default
 
 
@@ -63,10 +67,10 @@ def main():
         pg_pass = args.pg_password or gen_token()
     else:
         # Interactive mode
-        enc_key = ask("ENCRYPTION_KEY", args.encryption_key or gen_hex())
-        auth_secret = ask("AUTH_SECRET", args.auth_secret or gen_b64())
+        enc_key = ask("ENCRYPTION_KEY", args.encryption_key or gen_hex(), show_generate=True)
+        auth_secret = ask("AUTH_SECRET", args.auth_secret or gen_b64(), show_generate=True)
         pg_user = ask("POSTGRES_USER", args.pg_user or "infisical")
-        pg_pass = ask("POSTGRES_PASSWORD", args.pg_password or gen_token(), hidden=True)
+        pg_pass = ask("POSTGRES_PASSWORD", args.pg_password or gen_token(), hidden=True, show_generate=True)
 
         if os.path.exists(path):
             yn = input(f"{path} exists. Overwrite? (y/N): ").strip().lower()
@@ -85,15 +89,22 @@ DB_CONNECTION_URI=postgres://{pg_user}:{pg_pass}@infisical-db:5432/infisical
     with open(path, "w") as f:
         f.write(content)
 
+    print()
     print(f"Created {path}")
-    if not args.create or not args.encryption_key:
-        print(f"ENCRYPTION_KEY: {enc_key}")
-    if not args.create or not args.auth_secret:
-        print(f"AUTH_SECRET:    {auth_secret}")
-    if not args.create or not args.pg_password:
-        print(f"PG_PASSWORD:    {pg_pass}")
-    print("Back up these keys. Losing them == losing access to secrets.")
-
+    print()
+    print("!!! Back up these keys. Losing them == losing access to secrets !!!")
+    print()
+    print("Next:")
+    print("- Start/restart infisical: docker compose -f docker-compose.infisical.yml up -d")
+    print("- Create Machine Identity for bootstrap. Organization > Access Control > Machine Identities. Create Identity")
+    print("- Start bootstrap. Example:")
+    print()
+    print("python3 scripts/bootstrap-infisical.py \\")
+    print("  --client-id <id> \\")
+    print("  --client-secret <secret> \\")
+    print("  --environment dev \\")
+    print("  --webhook-schema-path configs/infisical_webhook_examples/local.yaml")
+    print()
 
 if __name__ == "__main__":
     main()
