@@ -55,11 +55,13 @@ def _infisical_secret(key):
 
 
 def _key_count():
-    """Number of API keys in local AISIX via Admin API."""
+    """Number of API keys in AISIX via Admin API."""
+    aisix_url = os.environ.get("AISIX_ADMIN_URL", "http://aisix:3001")
+    aisix_key = os.environ.get("AISIX_ADMIN_KEY", "admin-local-change-me")
     try:
         r = urllib.request.Request(
-            "http://localhost:3001/admin/v1/apikeys",
-            headers={"Authorization": "Bearer admin-local-change-me"}
+            f"{aisix_url}/admin/v1/apikeys",
+            headers={"Authorization": f"Bearer {aisix_key}"}
         )
         return len(json.loads(urllib.request.urlopen(r, timeout=5).read()))
     except Exception:
@@ -89,7 +91,7 @@ def run_sync(trigger):
     try:
         result = subprocess.run([sys.executable, SYNC_SCRIPT], capture_output=True, text=True, timeout=180)
         for line in result.stdout.splitlines():
-            print(f"[sync] {line}")
+            print(f"[sync] {line}", flush=True)
         if result.returncode != 0:
             print(f"[webhook] sync failed (exit {result.returncode})")
     except Exception as e:

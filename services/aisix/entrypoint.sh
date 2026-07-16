@@ -19,8 +19,7 @@ for i in $(seq 1 30); do
     sleep 1
 done
 
-# Retry Infisical sync 3 times. On success, providers are created/updated.
-# On failure, AISIX starts with existing config (or empty on first run).
+# Initial sync from Infisical on startup
 for attempt in 1 2 3; do
     TOKEN=$(python3 << 'PYEOF' 2>/dev/null || echo ""
 import json, urllib.request, os
@@ -38,7 +37,7 @@ except Exception:
 PYEOF
 )
     if [ -n "$TOKEN" ]; then
-        echo "[aisix-entrypoint] authenticated, running sync..."
+        echo "[aisix-entrypoint] authenticated, running initial sync..."
         infisical run \
             --domain "${INFISICAL_API_URL:-http://infisical-backend:8080/api}" \
             --token "$TOKEN" \
@@ -55,10 +54,5 @@ PYEOF
     fi
 done
 
-# Start webhook receiver (for Infisical secret change notifications)
-echo "[aisix-entrypoint] starting webhook receiver..."
-python3 /scripts/webhook-receiver.py &
-WEBHOOK_PID=$!
-
-echo "[aisix-entrypoint] AISIX running (PID $AISIX_PID), webhook (PID $WEBHOOK_PID)"
-wait $AISIX_PID $WEBHOOK_PID
+echo "[aisix-entrypoint] AISIX running (PID $AISIX_PID)"
+wait $AISIX_PID

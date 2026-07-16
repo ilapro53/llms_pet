@@ -6,11 +6,9 @@ services:
     ports:
       - "3000:3000"
       - "3001:3001"
-      - "8082:8082"
     volumes:
       - ./configs/aisix.yaml:/etc/aisix/config.yaml:ro
       - ./scripts:/scripts:ro
-      - ./services/aisix/entrypoint.sh:/entrypoint.sh
     env_file: secrets/aisix.env
     depends_on:
       etcd:
@@ -36,6 +34,24 @@ services:
       - ./data/etcd/data:/etcd-data
     restart: unless-stopped
 
+  # ── Syncer — webhook receiver + sync to AISIX ─────
+  syncer:
+    build: ./services/syncer
+    container_name: aisix-syncer
+    ports:
+      - "8082:8082"
+    volumes:
+      - ./scripts:/scripts:ro
+    env_file: secrets/aisix.env
+    environment:
+      - AISIX_ADMIN_URL=http://aisix:3001
+    depends_on:
+      - aisix
+    networks:
+      - default
+      - infisical
+    restart: unless-stopped
+
   # ── Load Balancer (nginx) ─────────────────────────
   lb:
     image: nginx:alpine
@@ -57,7 +73,6 @@ services:
     volumes:
       - ./configs/aisix.yaml:/etc/aisix/config.yaml:ro
       - ./scripts:/scripts:ro
-      - ./services/aisix/entrypoint.sh:/entrypoint.sh
     env_file: secrets/aisix.env
     depends_on:
       etcd:
