@@ -1,0 +1,18 @@
+# Webhook schema for Infisical bootstrap
+# Defines webhook endpoints and secret paths to monitor
+
+protocol: http
+port: 8082
+
+addresses:
+  - host: syncer
+
+path: /webhook/update
+secret_key: local-webhook-secret-key-change-me
+
+secret_paths:
+  - /aisix_ai_providers
+  - /aisix_keys
+
+events:
+  - secrets.modified
