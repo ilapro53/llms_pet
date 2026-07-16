@@ -15,7 +15,7 @@ Sync-providers.py reads from `/aisix_ai_providers` (not root `/`), so we need:
 Two webhooks pointing to the same URL:
 
 ```
-http://aisix.local:8082/webhook/update
+http://syncer:8082/webhook/update
   ├── secretPath: /aisix_ai_providers  (AIPROVIDER → providers + models)
   └── secretPath: /aisix_keys          (API keys in AISIX)
 ```
@@ -51,6 +51,6 @@ Infisical (secret change)
 
 ## Webhook Receiver
 
-- Listens on `:8082`, started by AISIX entrypoint after server is ready
+- Runs in `syncer` container on `:8082`
 - Runs sync-providers.py synchronously on each POST
 - Returns 200 immediately, then processes sync with delay

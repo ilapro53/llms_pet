@@ -10,8 +10,8 @@
 
 | URL | Secret Path | Среда |
 |-----|-------------|-------|
-| `http://aisix.local:8082/webhook/update` | `/aisix_ai_providers` | dev |
-| `http://aisix.local:8082/webhook/update` | `/aisix_keys` | dev |
+| `http://syncer:8082/webhook/update` | `/aisix_ai_providers` | dev |
+| `http://syncer:8082/webhook/update` | `/aisix_keys` | dev |
 
 ## Ограничение
 

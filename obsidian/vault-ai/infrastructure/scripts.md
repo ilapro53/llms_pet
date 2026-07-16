@@ -41,11 +41,10 @@ Adaptive desync: calculates random delay based on number of AISIX API keys and `
 delay = random(0, max(5, api_keys / TOKENS_PER_CLUSTER * 2))
 ```
 
-Started by AISIX entrypoint after AISIX server is ready.
+Runs in `syncer` container.
 
 ## entrypoint (`services/aisix/entrypoint.sh`)
 1. Start AISIX in background
 2. Wait for healthcheck (`:3001`)
 3. Authenticate to Infisical → `infisical run -- sync-providers.py` (3 retries × 10s)
-4. Start webhook-receiver.py in background
-5. Wait for AISIX + webhook PIDs
+4. Wait for AISIX PID

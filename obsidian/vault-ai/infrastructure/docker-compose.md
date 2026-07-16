@@ -6,6 +6,7 @@ services:
   aisix:     build ./services/aisix — :3000, :3001
   etcd:      quay.io/coreos/etcd:v3.5.15 — :2379
   aisix-2:   build ./services/aisix — :3002
+  syncer:    build ./services/syncer — :8082 (webhook receiver + sync)
   lb:        nginx:alpine — :4000 (load balancer)
 ```
 
@@ -32,7 +33,7 @@ docker compose down -v
 docker compose -f docker-compose.infisical.yml down -v
 
 # Rebuild custom images
-docker compose build aisix aisix-2
+docker compose build aisix aisix-2 syncer
 ```
 
 ## История: env-файлы

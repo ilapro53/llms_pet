@@ -8,6 +8,7 @@
 
 ## Сервисы
 - [[services/aisix]] — AI Gateway (Rust), etcd-backed
+- [[services/syncer]] — webhook receiver + sync (Python + Infisical CLI)
 - [[services/infisical]] — secrets manager (self-hosted)
 - [[services/etcd]] — key-value store for AISIX config
 

@@ -7,16 +7,16 @@ Template project for experimenting with LLM AI gateways. Provides a modular set 
 
 ```
 User → nginx LB (:4000)
-          ├── aisix (primary) → etcd → upstream LLM
-          └── aisix-2 (backup)
+           ├── aisix (primary) → etcd → upstream LLM
+           └── aisix-2 (backup)
 
-Syncer (inside aisix container)
-  ├── sync-providers.py    — reads Infisical → writes AISIX Admin API
-  └── webhook-receiver.py  — :8082, triggered by Infisical webhooks
+Syncer (separate container)
+   ├── sync-providers.py    — reads Infisical → writes AISIX Admin API
+   └── webhook-receiver.py  — :8082, triggered by Infisical webhooks
 
 Infisical (:8081) — stores AIPROVIDER_* secrets + API keys
-  ├── /aisix_ai_providers  — AIPROVIDER configs
-  └── /aisix_keys          — API keys (plaintext)
+   ├── /aisix_ai_providers  — AIPROVIDER configs
+   └── /aisix_keys          — API keys (plaintext)
 ```
 
 ## Service Dependencies
@@ -26,6 +26,7 @@ Infisical (:8081) — stores AIPROVIDER_* secrets + API keys
 | aisix | etcd, infisical-backend | LLM proxy on :3000, admin API :3001 |
 | aisix-2 | etcd, infisical-backend | LLM proxy on :3002 |
 | etcd | — | Key-value store for AISIX config |
+| syncer | aisix, infisical-backend | Webhook receiver on :8082, sync to AISIX |
 | lb (nginx) | aisix, aisix-2 | Load balancer on :4000 |
 | infisical-backend | infisical-db, infisical-redis | Secrets management UI/API on :8081 |
 | infisical-db | — | PostgreSQL for Infisical (data in ./data/) |
@@ -34,7 +35,7 @@ Infisical (:8081) — stores AIPROVIDER_* secrets + API keys
 ## Sync Chain
 
 ```
-Infisical webhook → webhook-receiver:8082
+Infisical webhook → syncer:8082
     ↓ delay (adaptive)
     sync-providers.py
     ↓ Infisical API v4 → /aisix_ai_providers, /aisix_keys

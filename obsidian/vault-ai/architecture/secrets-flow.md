@@ -14,7 +14,8 @@
    b. Wait for healthcheck
    c. Sync: authenticate to Infisical → fetch /aisix_ai_providers → create providers + models
    d. Fetch /aisix_keys → hash values → create API keys in AISIX
-   e. Start webhook-receiver on :8082
+6. Syncer starts:
+   a. Start webhook-receiver on :8082
 ```
 
 ## Infisical Folder Structure
@@ -46,14 +47,16 @@ Provider name (`<NAME>`) can contain underscores (e.g. `OPENCODE_GO`).
 ```
 Infisical (secret change)
     │
-    ├── webhook: /aisix_ai_providers → webhook-receiver:8082
+    ├── webhook: /aisix_ai_providers → syncer:8082
     │                                    └── delay → sync-providers.py
     │                                             ├── Infisical API → /aisix_ai_providers
-    │                                             │                → AISIX Admin API
+    │                                             │                → AISIX Admin API → etcd
     │                                             └── Infisical API → /aisix_keys
-    │                                                              → AISIX Admin API
+    │                                                              → AISIX Admin API → etcd
     │
     └── webhook: /aisix_keys → (same path, same logic)
+
+etcd watch (live) → aisix / aisix-2 pick up changes automatically
 ```
 
 ## Recovery
